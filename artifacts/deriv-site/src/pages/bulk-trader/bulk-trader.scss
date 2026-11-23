@@ -1,0 +1,44 @@
+.bulk-trader-coming-soon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 60vh;
+    padding: 32px 24px;
+    box-sizing: border-box;
+
+    &__card {
+        width: min(100%, 440px);
+        padding: 36px 28px;
+        border: 1px solid rgba(249, 115, 22, 0.3);
+        border-radius: 16px;
+        background: var(--general-section-1);
+        text-align: center;
+    }
+
+    &__badge {
+        display: inline-block;
+        padding: 5px 12px;
+        border: 1px solid rgba(249, 115, 22, 0.45);
+        border-radius: 999px;
+        background: rgba(249, 115, 22, 0.12);
+        color: #f97316;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+    &__title {
+        margin: 18px 0 8px;
+        color: var(--text-general);
+        font-size: 26px;
+        font-weight: 700;
+    }
+
+    &__copy {
+        margin: 0;
+        color: var(--text-general);
+        font-size: 14px;
+        line-height: 1.6;
+    }
+}

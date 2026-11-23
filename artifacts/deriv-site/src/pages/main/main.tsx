@@ -12,7 +12,7 @@ import MobileWrapper from '@/components/shared_ui/mobile-wrapper';
 import Tabs from '@/components/shared_ui/tabs/tabs';
 import TradeTypeConfirmationModal from '@/components/trade-type-confirmation-modal';
 import TradingViewModal from '@/components/trading-view-chart/trading-view-modal';
-import { DBOT_TABS, TAB_IDS } from '@/constants/bot-contents';
+import { DBOT_TABS, TAB_HASHES, TAB_IDS } from '@/constants/bot-contents';
 import { api_base, updateWorkspaceName } from '@/external/bot-skeleton';
 import { CONNECTION_STATUS } from '@/external/bot-skeleton/services/api/observables/connection-status-stream';
 import { isDbotRTL } from '@/external/bot-skeleton/utils/workspace';
@@ -48,6 +48,7 @@ import './main.scss';
 
 const ChartWrapper      = lazy(() => import('../chart/chart-wrapper'));
 const AnalysisTool      = lazy(() => import('../ai-analysis-tool'));
+const BulkTrader        = lazy(() => import('../bulk-trader'));
 const FreeBots          = lazy(() => import('../free-bots'));
 const AdvancedDTrader   = lazy(() => import('../advanced-dtrader'));
 const AiSignalsPage     = lazy(() => import('../ai-signals'));
@@ -84,16 +85,6 @@ const AppWrapper = observer(() => {
     const { clear } = summary_card;
     const { DASHBOARD, BOT_BUILDER } = DBOT_TABS;
     const init_render = React.useRef(true);
-    const hash = [
-        'dashboard',
-        'bot_builder',
-        'chart',
-        'trading_view',
-        'ai_signals',
-        'free_bots',
-        'ai_analysis',
-        'advanced_dtrader',
-    ];
     const { isDesktop } = useDevice();
     const location = useLocation();
     const navigate = useNavigate();
@@ -141,7 +132,7 @@ const AppWrapper = observer(() => {
     const GetHashedValue = (tab: number) => {
         tab_value = location.hash?.slice(1);
         if (!tab_value) return is_preview_mode ? BOT_BUILDER : tab;
-        const hash_index = hash.indexOf(String(tab_value));
+        const hash_index = TAB_HASHES.indexOf(String(tab_value) as (typeof TAB_HASHES)[number]);
         return hash_index >= 0 ? hash_index : DASHBOARD;
     };
     const active_hash_tab = GetHashedValue(active_tab);
@@ -297,14 +288,14 @@ const AppWrapper = observer(() => {
         if (init_render.current) {
             setActiveTab(Number(active_hash_tab));
             if (!isDesktop) handleTabChange(Number(active_hash_tab));
-            if (location.hash && !hash.includes(location.hash.slice(1))) {
-                navigate(`${location.pathname}${location.search}#${hash[DASHBOARD]}`, { replace: true });
+            if (location.hash && !TAB_HASHES.includes(location.hash.slice(1) as (typeof TAB_HASHES)[number])) {
+                navigate(`${location.pathname}${location.search}#${TAB_HASHES[DASHBOARD]}`, { replace: true });
             }
             init_render.current = false;
         } else {
             // Preserve URL parameters when navigating
             const currentSearch = window.location.search;
-            navigate(`${currentSearch}#${hash[active_tab] || hash[0]}`);
+            navigate(`${currentSearch}#${TAB_HASHES[active_tab] || TAB_HASHES[0]}`);
         }
         if (active_tour !== '') {
             setActiveTour('');
@@ -492,6 +483,26 @@ const AppWrapper = observer(() => {
                             <div
                                 label={
                                     <>
+                                        <LabelPairedChartLineCaptionRegularIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--text-general)'
+                                        />
+                                        <span>Bulk Trader</span>
+                                        <span className='tab-coming-soon-badge'>
+                                            <Localize i18n_default_text='Coming soon' />
+                                        </span>
+                                    </>
+                                }
+                                id='id-bulk-trader'
+                            >
+                                <Suspense fallback={<ChunkLoader message={localize('Loading Bulk Trader...')} />}>
+                                    <BulkTrader />
+                                </Suspense>
+                            </div>
+                            <div
+                                label={
+                                    <>
                                         <LabelPairedPuzzlePieceTwoCaptionBoldIcon
                                             height='24px'
                                             width='24px'
@@ -550,6 +561,7 @@ const AppWrapper = observer(() => {
                     <RunStrategy />
                     {![
                         DBOT_TABS.AI_SIGNALS,
+                        DBOT_TABS.BULK_TRADER,
                         DBOT_TABS.AI_ANALYSIS,
                         DBOT_TABS.ADVANCED_DTRADER,
                         DBOT_TABS.TRADING_VIEW,
