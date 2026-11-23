@@ -126,6 +126,7 @@ describe('useInvalidTokenHandler', () => {
             expect(localStorage.removeItem).toHaveBeenCalledWith('authToken');
             expect(localStorage.removeItem).toHaveBeenCalledWith('accountsList');
             expect(localStorage.removeItem).toHaveBeenCalledWith('clientAccounts');
+            expect(localStorage.removeItem).not.toHaveBeenCalledWith('preferred_loginid');
         });
 
         it('should generate OAuth URL and redirect', async () => {

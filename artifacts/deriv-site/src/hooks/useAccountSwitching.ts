@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { crypto_currencies_display_order, fiat_currencies_display_order } from '@/components/shared';
+import { PREFERRED_LOGINID_KEY } from '@/utils/account-helpers';
 import { TAuthData } from '@/types/api-types';
 
 /**
@@ -40,6 +41,7 @@ export const useAccountSwitching = () => {
             const updateLocalStorage = (token: string, loginid: string) => {
                 localStorage.setItem('authToken', token);
                 localStorage.setItem('active_loginid', loginid);
+                localStorage.setItem(PREFERRED_LOGINID_KEY, loginid);
             };
 
             // Handle demo account switching

@@ -81,7 +81,10 @@ export const getSocketURL = async (): Promise<string> => {
         return wsUrl;
     } catch (error) {
         console.error('[DerivWS] Error in getSocketURL:', error);
-        return getDefaultServerURL();
+        // Do not silently connect to the public server when an authenticated
+        // account's OTP request failed; that can make account switching appear
+        // to fall back to whichever account the app previously used.
+        throw error;
     }
 };
 

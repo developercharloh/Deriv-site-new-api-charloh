@@ -42,6 +42,7 @@ jest.mock('@/components/shared', () => ({
 
 jest.mock('@/utils/account-helpers', () => ({
     isDemoAccount: (loginid: string) => loginid.startsWith('VR'),
+    PREFERRED_LOGINID_KEY: 'preferred_loginid',
 }));
 
 jest.mock('@/components/shared_ui/text', () => ({
@@ -151,6 +152,7 @@ describe('AccountSwitcher', () => {
         const inactiveOption = options.find(o => o.getAttribute('aria-selected') === 'false');
         if (inactiveOption) fireEvent.click(inactiveOption);
         expect(setItemSpy).toHaveBeenCalledWith('active_loginid', 'VRTC456');
+        expect(setItemSpy).toHaveBeenCalledWith('preferred_loginid', 'VRTC456');
         expect(mockCheckAndRegenerateWebSocket).toHaveBeenCalledTimes(1);
         setItemSpy.mockRestore();
     });

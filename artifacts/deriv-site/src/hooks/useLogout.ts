@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { clearAuthInfo } from '@/external/deriv-core';
 import { useStore } from '@/hooks/useStore';
+import { PREFERRED_LOGINID_KEY } from '@/utils/account-helpers';
 import { ErrorLogger } from '@/utils/error-logger';
 
 /**
@@ -27,6 +28,7 @@ export const useLogout = () => {
 
                 // Clear auth-related localStorage items
                 localStorage.removeItem('active_loginid');
+                localStorage.removeItem(PREFERRED_LOGINID_KEY);
                 localStorage.removeItem('authToken');
                 localStorage.removeItem('accountsList');
                 localStorage.removeItem('clientAccounts');

@@ -2,7 +2,7 @@
 import { action, computed, makeObservable, observable } from 'mobx';
 import { getLocalStorageRecord } from '@/utils/safe-local-storage';
 /* [AI] - Analytics removed - utility functions moved to @/utils/account-helpers */
-import { getAccountId } from '@/utils/account-helpers';
+import { getAccountId, PREFERRED_LOGINID_KEY } from '@/utils/account-helpers';
 /* [/AI] */
 import { isEmptyObject } from '@/components/shared';
 import { isMultipliersOnly, isOptionsBlocked } from '@/components/shared/common/utility';
@@ -269,6 +269,7 @@ export default class ClientStore {
 
             // Clear localStorage
             localStorage.removeItem('active_loginid');
+            localStorage.removeItem(PREFERRED_LOGINID_KEY);
             localStorage.removeItem('accountsList');
             localStorage.removeItem('authToken');
             localStorage.removeItem('clientAccounts');

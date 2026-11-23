@@ -6,7 +6,7 @@ import Text from '@/components/shared_ui/text';
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { useApiBase } from '@/hooks/useApiBase';
 import { useStore } from '@/hooks/useStore';
-import { isDemoAccount } from '@/utils/account-helpers';
+import { isDemoAccount, PREFERRED_LOGINID_KEY } from '@/utils/account-helpers';
 import { Localize } from '@deriv-com/translations';
 import { TAccountSwitcher } from './common/types';
 import AccountInfoWrapper from './account-info-wrapper';
@@ -46,6 +46,7 @@ const AccountSwitcher = observer(({ activeAccount }: TAccountSwitcher) => {
     const handleAccountSelect = useCallback(
         (loginid: string) => {
             localStorage.setItem('active_loginid', loginid);
+            localStorage.setItem(PREFERRED_LOGINID_KEY, loginid);
             client?.checkAndRegenerateWebSocket();
             setIsOpen(false);
         },

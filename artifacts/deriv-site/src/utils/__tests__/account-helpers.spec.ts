@@ -3,6 +3,7 @@
 import {
     ACCOUNT_TYPE_KEY,
     getAccountId,
+    getPreferredAccount,
     getAccountType,
     getDeviceType,
     isDemoAccount,
@@ -218,6 +219,24 @@ describe('account-helpers', () => {
             expect(getAccountId()).toBe('CR12345');
         });
 
+        it('should restore the preferred account when the active ID was cleared', () => {
+            localStorageMock['preferred_loginid'] = 'CR67890';
+            delete (window as any).location;
+            (window as any).location = new URL('https://example.com');
+
+            expect(getAccountId()).toBe('CR67890');
+            expect(localStorage.setItem).toHaveBeenCalledWith('active_loginid', 'CR67890');
+        });
+
+        it('should prefer an explicit URL account over the saved preference', () => {
+            localStorageMock['preferred_loginid'] = 'CR12345';
+            delete (window as any).location;
+            (window as any).location = new URL('https://example.com?account_id=CR67890');
+
+            expect(getAccountId()).toBe('CR67890');
+            expect(localStorage.setItem).toHaveBeenCalledWith('preferred_loginid', 'CR67890');
+        });
+
         it('should return null when no account_id available', () => {
             delete (window as any).location;
             (window as any).location = new URL('https://example.com');
@@ -232,6 +251,21 @@ describe('account-helpers', () => {
             getAccountId();
 
             expect(window.history.replaceState).toHaveBeenCalled();
+        });
+    });
+
+    describe('getPreferredAccount', () => {
+        const accounts = [
+            { account_id: 'VRTC123', account_type: 'demo' },
+            { account_id: 'CR456', account_type: 'real' },
+        ];
+
+        it('keeps the previously selected account when it is still available', () => {
+            expect(getPreferredAccount(accounts, 'CR456')).toBe(accounts[1]);
+        });
+
+        it('uses the first authorized account if the previous choice is unavailable', () => {
+            expect(getPreferredAccount(accounts, 'CR999')).toBe(accounts[0]);
         });
     });
 

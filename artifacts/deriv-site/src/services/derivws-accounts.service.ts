@@ -264,9 +264,31 @@ export class DerivWSAccountsService {
             // On an account switch the caller has already written the new loginid to
             // localStorage before triggering a WebSocket regeneration, so we honour
             // that selection here instead of always falling back to accounts[0].
-            const activeLoginId = localStorage.getItem('active_loginid');
-            const targetAccount =
-                (activeLoginId && accounts.find(a => a.account_id === activeLoginId)) || accounts[0];
+            const activeLoginId =
+                localStorage.getItem('preferred_loginid') || localStorage.getItem('active_loginid');
+            let targetAccount = activeLoginId
+                ? accounts.find(account => account.account_id === activeLoginId)
+                : undefined;
+
+            // A stale sessionStorage list must not silently route a selected real
+            // account back to accounts[0] (often the demo account). Refresh once,
+            // then fail explicitly if the selected account is no longer authorized.
+            if (activeLoginId && !targetAccount) {
+                accounts = await this.fetchAccountsList(accessToken);
+                targetAccount = accounts.find(account => account.account_id === activeLoginId);
+                if (!targetAccount) {
+                    throw new Error(`Selected Deriv account ${activeLoginId} is no longer available`);
+                }
+            }
+
+            if (!targetAccount) {
+                targetAccount = accounts[0];
+            }
+            if (!targetAccount) {
+                throw new Error('No Deriv accounts are available for this session');
+            }
+
+            localStorage.setItem('active_loginid', targetAccount.account_id);
 
             // Step 4: Fetch OTP and WebSocket URL for the resolved account (always fresh OTP)
             const websocketURL = await this.fetchOTPWebSocketURL(accessToken, targetAccount.account_id);

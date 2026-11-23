@@ -115,6 +115,7 @@ describe('useLogout', () => {
 
             await waitFor(() => {
                 expect(localStorage.removeItem).toHaveBeenCalledWith('active_loginid');
+                expect(localStorage.removeItem).toHaveBeenCalledWith('preferred_loginid');
                 expect(localStorage.removeItem).toHaveBeenCalledWith('authToken');
                 expect(localStorage.removeItem).toHaveBeenCalledWith('accountsList');
                 expect(localStorage.removeItem).toHaveBeenCalledWith('clientAccounts');

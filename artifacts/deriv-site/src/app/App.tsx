@@ -9,6 +9,7 @@ import { useAccountSwitching } from '@/hooks/useAccountSwitching';
 import { useLanguageFromURL } from '@/hooks/useLanguageFromURL';
 import { StoreProvider } from '@/hooks/useStore';
 import { isPreviewMode, PREVIEW_BASE_PATH } from '@/utils/is-preview-mode';
+import { getPreferredAccount, PREFERRED_LOGINID_KEY } from '@/utils/account-helpers';
 import { localize, TranslationProvider } from '@deriv-com/translations';
 import CoreStoreProvider from './CoreStoreProvider';
 import i18nInstance from './i18n';
@@ -81,10 +82,16 @@ function App() {
 
                 if (accounts && accounts.length > 0) {
                     DerivWSAccountsService.storeAccounts(accounts);
-                    const firstAccount = accounts[0];
-                    localStorage.setItem('active_loginid', firstAccount.account_id);
+                    const preferredLoginId =
+                        localStorage.getItem(PREFERRED_LOGINID_KEY) || localStorage.getItem('active_loginid');
+                    const selectedAccount = getPreferredAccount(accounts, preferredLoginId);
+                    if (!selectedAccount) throw new Error('No authorized account is available after OAuth login');
+                    localStorage.setItem('active_loginid', selectedAccount.account_id);
+                    localStorage.setItem(PREFERRED_LOGINID_KEY, selectedAccount.account_id);
                     const isDemo =
-                        firstAccount.account_id.startsWith('VRT') || firstAccount.account_id.startsWith('VRTC');
+                        selectedAccount.account_type === 'demo' ||
+                        selectedAccount.account_id.startsWith('VRT') ||
+                        selectedAccount.account_id.startsWith('VRTC');
                     localStorage.setItem('account_type', isDemo ? 'demo' : 'real');
 
                     const { api_base } = await import('@/external/bot-skeleton');

@@ -15,6 +15,7 @@
 - [Nexus session P/L](deriv-nexus-session-pnl.md) — keep settled results cumulative and separate from open P/L; missing live values stay Pending.
 - [Nexus Martingale](deriv-nexus-martingale.md) — stake progression is independent of recovery-market selection; wins reset to base and the session stop-loss budget remains enforced.
 - [Deriv feed recovery](deriv-tick-subscription-recovery.md) — authenticated duplicates need forget-all; public scans need keepalives and history resubscription after disconnects.
+- [Deriv account selection persistence](deriv-account-selection-persistence.md) — preserve the user's chosen account through auth recovery; never silently fall back to the first account.
 - [Deriv builder and settlement validation](deriv-builder-settlement-validation.md) — validate bundled Blockly XML and merge partial settlement updates so mobile nodes and spots cannot disappear.
 - [Binary Matrix XML import guard](deriv-binary-matrix-import-guard.md) — keep root validation guarded through async fields; overlapping imports need shared leases, not independent timer clears.
 - [Binary Matrix bot scope](deriv-binary-matrix-scope.md) — keep the XML bot and Blockly execution; the native adaptive runner stays removed.

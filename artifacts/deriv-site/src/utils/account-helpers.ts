@@ -3,6 +3,7 @@
 
 export const MAX_MOBILE_WIDTH = 926;
 export const ACCOUNT_TYPE_KEY = 'account_type';
+export const PREFERRED_LOGINID_KEY = 'preferred_loginid';
 
 /**
  * Check if a loginid represents a demo account
@@ -66,15 +67,33 @@ export const getAccountId = (): string | null => {
     if (accountIdFromUrl) {
         // Store account ID in localStorage for future use
         localStorage.setItem('active_loginid', accountIdFromUrl);
+        localStorage.setItem(PREFERRED_LOGINID_KEY, accountIdFromUrl);
         // Remove from URL after storing
         removeUrlParameter('account_id');
         // Return the account ID immediately as it takes precedence over localStorage
         return accountIdFromUrl;
     }
 
-    // 2. Check localStorage
+    // 2. Restore the last intentional account choice if an auth recovery cleared
+    // the transient active account ID.
+    const preferredLoginId = localStorage.getItem(PREFERRED_LOGINID_KEY);
+    if (preferredLoginId && preferredLoginId !== 'null') {
+        localStorage.setItem('active_loginid', preferredLoginId);
+        return preferredLoginId;
+    }
+
+    // 3. Fall back to the current active account for existing sessions.
     return localStorage.getItem('active_loginid');
 };
+
+/**
+ * Select the previously chosen account after OAuth returns, provided it is
+ * still available. New logins fall back to the first authorized account.
+ */
+export const getPreferredAccount = <T extends { account_id: string }>(
+    accounts: T[],
+    preferredLoginId: string | null
+): T | undefined => accounts.find(account => account.account_id === preferredLoginId) ?? accounts[0];
 
 /**
  * Check if current account is virtual/demo
