@@ -28,6 +28,11 @@ npx vercel@latest deploy --prebuilt --prod --yes --token=$VERCEL_TOKEN
 
 ## Key facts
 - Vercel project name: `traderharlo`, org: `team_BQWnsBcAsW4szAjxsE8X2my1`; `smart-fx-tool.site` redirects to `www.smart-fx-tool.site`
+- `mrcharlohfx.site` is not a domain the user uses; `smart-fx-tool.site` is the production site to verify.
+
+**Why:** The user said they no longer use `mrcharlohfx.site`.
+
+**How to apply:** Do not spend time restoring or checking `mrcharlohfx.site` when publishing this app; verify `smart-fx-tool.site` and its `www` destination instead.
 - The production API is `deriv-site-new-api-charloh.replit.app`; keep the `/api/*` rewrite in the Vercel prebuilt output configuration
 - Vercel's GitHub integration can be active even when the intended release path is CLI prebuilt; a Git-triggered production deployment replaced a working prebuilt deployment and dropped the API rewrite in November 2026.
 - The root `package.json` preinstall was removed from GitHub repo to allow npm

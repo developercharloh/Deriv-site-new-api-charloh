@@ -489,9 +489,6 @@ const AppWrapper = observer(() => {
                                             fill='var(--text-general)'
                                         />
                                         <span>Bulk Trader</span>
-                                        <span className='tab-coming-soon-badge'>
-                                            <Localize i18n_default_text='Coming soon' />
-                                        </span>
                                     </>
                                 }
                                 id='id-bulk-trader'
