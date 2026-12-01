@@ -1,20 +1,31 @@
 <!doctype html>
 <html lang="en" dir="auto" class="light">
     <head>
-        <!-- Google Tag Manager -->
+        <!-- Load analytics after the browser has time to render the page. -->
         <script>
             (function (w, d, s, l, i) {
-                w[l] = w[l] || [];
-                w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-                var f = d.getElementsByTagName(s)[0],
-                    j = d.createElement(s),
-                    dl = l != 'dataLayer' ? '&l=' + l : '';
-                j.async = true;
-                j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
-                f.parentNode.insertBefore(j, f);
+                var loaded = false;
+                function loadTagManager() {
+                    if (loaded) return;
+                    loaded = true;
+                    w[l] = w[l] || [];
+                    w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+                    var firstScript = d.getElementsByTagName(s)[0];
+                    var script = d.createElement(s);
+                    var dataLayerParam = l !== 'dataLayer' ? '&l=' + l : '';
+                    script.async = true;
+                    script.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dataLayerParam;
+                    firstScript.parentNode.insertBefore(script, firstScript);
+                }
+                if (w.requestIdleCallback) {
+                    w.requestIdleCallback(loadTagManager, { timeout: 2500 });
+                } else {
+                    w.addEventListener('load', function () {
+                        w.setTimeout(loadTagManager, 1000);
+                    }, { once: true });
+                }
             })(window, document, 'script', 'dataLayer', 'GTM-KV9538TF');
         </script>
-        <!-- End Google Tag Manager -->
 
         <meta charset="UTF-8" />
         <link rel="icon" type="image/svg+xml" href="<%= assetPrefix %>/deriv-logo.svg" />
@@ -30,6 +41,7 @@
             content="Welcome to Mr Charloh FX. Your all-in-one workspace for premium Deriv signals, smart bots, automated trading, and real-time market insights. Start Trading Smarter Today."
         />
         <title>Mr Charloh FX</title>
+        <link rel="preload" as="image" href="<%= assetPrefix %>/logo-splash.webp" type="image/webp" fetchpriority="high" />
         <style>
             :root {
                 font-size: 62.5%;
@@ -37,29 +49,27 @@
         </style>
         <script>
             (function () {
-                function removeVercelToolbar() {
-                    var selectors = [
-                        'vercel-toolbar',
-                        'vercel-live-feedback',
-                        '[data-vercel-toolbar]',
-                        '#__vercel-toolbar',
-                        '#vercel-toolbar',
-                        '#vercel-live-feedback',
-                    ];
-                    selectors.forEach(function (sel) {
-                        var el = document.querySelector(sel);
-                        if (el) el.remove();
-                    });
-                    // Also remove by shadow host pattern
-                    document.querySelectorAll('*').forEach(function (el) {
-                        var tag = el.tagName && el.tagName.toLowerCase();
-                        if (tag && tag.startsWith('vercel-')) el.remove();
+                var toolbarSelector =
+                    'vercel-toolbar, vercel-live-feedback, [data-vercel-toolbar], ' +
+                    '#__vercel-toolbar, #vercel-toolbar, #vercel-live-feedback';
+                function removeToolbarFromNode(node) {
+                    if (node.nodeType !== 1) return;
+                    if (node.matches(toolbarSelector)) {
+                        node.remove();
+                        return;
+                    }
+                    node.querySelectorAll(toolbarSelector).forEach(function (toolbar) {
+                        toolbar.remove();
                     });
                 }
-                var observer = new MutationObserver(removeVercelToolbar);
+                var observer = new MutationObserver(function (mutations) {
+                    mutations.forEach(function (mutation) {
+                        mutation.addedNodes.forEach(removeToolbarFromNode);
+                    });
+                });
                 document.addEventListener('DOMContentLoaded', function () {
                     observer.observe(document.body, { childList: true, subtree: true });
-                    removeVercelToolbar();
+                    removeToolbarFromNode(document.body);
                 });
             })();
         </script>

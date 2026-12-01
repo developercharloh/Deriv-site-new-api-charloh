@@ -157,6 +157,14 @@ After a prebuilt production deployment, check `/api/healthz` and the exact API r
 
 **How to apply:** Verify health through the custom domain, then POST an intentionally invalid payload to confirm the strategy route reaches Express without invoking AI generation.
 
+## Confirm Vercel project access before publishing
+
+A valid Vercel token and matching local project ID do not prove the connected account can access that project. The CLI may authenticate successfully while the account's team lists no projects and the linked project returns 404.
+
+**Why:** The configured prebuilt deployment could not find the linked project, and the connected account exposed no matching project even though the production domain remained live.
+
+**How to apply:** Before retrying a blocked publish, list the connected Vercel account's teams and projects. Do not create a replacement project or change the local project link to work around a 404; ask the owner to restore access or connect the account that owns the existing project.
+
 When the Vercel project must use CLI-prebuilt releases, disconnect its Git repository link before relying on the prebuilt deployment. A later Git-triggered production build can take over the custom-domain aliases and omit the rewrite even though the prebuilt deployment was correct.
 
 **Why:** The GitHub integration created a newer Ready deployment from `main` after the prebuilt release; that deployment served Vercel 404s for API routes. Disconnecting the project link and redeploying prebuilt restored API routing.

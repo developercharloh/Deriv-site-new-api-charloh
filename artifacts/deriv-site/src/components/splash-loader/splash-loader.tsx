@@ -3,15 +3,13 @@ import './splash-loader.scss';
 
 const PHRASES = [
     { top: 'Initializing', bottom: 'Trading Workspace...' },
-    { top: 'Where Precision', bottom: 'Meets Opportunity.' },
     { top: 'Reading Volatility', bottom: 'Patterns...' },
-    { top: 'Smart Money Follows', bottom: 'Smart Signals.' },
-    { top: 'Risk Managed.', bottom: 'Profits Protected.' },
     { top: 'Your Edge', bottom: 'Starts Here.' },
 ];
 
-const TOTAL_MS = 3200;
-const PHRASE_MS = TOTAL_MS / PHRASES.length; // ~533ms each
+const TOTAL_MS = 1600;
+const PHRASE_MS = TOTAL_MS / PHRASES.length;
+const PHRASE_FADE_MS = 180;
 
 const CANDLES = [
     { h: 64, b: 46, up: true,  left: '6%',  delay: '0s',    dur: '3.2s' },
@@ -35,30 +33,28 @@ const SplashLoader: React.FC<SplashLoaderProps> = ({ onDone }) => {
     // Cycle through phrases
     useEffect(() => {
         let idx = 0;
-        const tick = () => {
-            // fade in
-            setPhrasePhase('in');
-            setTimeout(() => setPhrasePhase('hold'), 100);
-            // fade out before next
-            const holdTimer = setTimeout(() => {
-                setPhrasePhase('out');
-                const nextTimer = setTimeout(() => {
-                    idx = (idx + 1) % PHRASES.length;
-                    setPhraseIdx(idx);
-                    tick();
-                }, 500);
-                return () => clearTimeout(nextTimer);
-            }, PHRASE_MS - 500);
-            return () => clearTimeout(holdTimer);
+        const timers: ReturnType<typeof setTimeout>[] = [];
+        const schedule = (callback: () => void, delay: number) => {
+            timers.push(setTimeout(callback, delay));
         };
-        const cleanup = tick();
-        return cleanup;
+        const tick = () => {
+            setPhrasePhase('in');
+            schedule(() => setPhrasePhase('hold'), PHRASE_FADE_MS);
+            schedule(() => setPhrasePhase('out'), PHRASE_MS - PHRASE_FADE_MS);
+            schedule(() => {
+                idx = (idx + 1) % PHRASES.length;
+                setPhraseIdx(idx);
+                tick();
+            }, PHRASE_MS);
+        };
+        tick();
+        return () => timers.forEach(clearTimeout);
     }, []);
 
-    // Whole splash exits after TOTAL_MS
+    // Keep the branded intro brief so it does not hold the app behind a timer.
     useEffect(() => {
         const t1 = setTimeout(() => setExiting(true), TOTAL_MS);
-        const t2 = setTimeout(() => onDone(), TOTAL_MS + 700);
+        const t2 = setTimeout(() => onDone(), TOTAL_MS + 350);
         return () => { clearTimeout(t1); clearTimeout(t2); };
     }, [onDone]);
 
@@ -91,7 +87,13 @@ const SplashLoader: React.FC<SplashLoaderProps> = ({ onDone }) => {
             <div className='spl__content'>
                 {/* Logo */}
                 <div className='spl__logo-wrap'>
-                    <img className='spl__logo' src='/logo.png' alt='Trader CharlohFX' draggable={false} />
+                    <img
+                        className='spl__logo'
+                        src='/logo-splash.webp'
+                        alt='Trader CharlohFX'
+                        draggable={false}
+                        fetchpriority='high'
+                    />
                     <div className='spl__logo-ring spl__logo-ring--1' />
                     <div className='spl__logo-ring spl__logo-ring--2' />
                 </div>
