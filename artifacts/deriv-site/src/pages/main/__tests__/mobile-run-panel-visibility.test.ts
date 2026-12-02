@@ -10,11 +10,14 @@ describe('mobile Run panel visibility', () => {
         expect(shouldRenderMobileRunPanel(DBOT_TABS.AI_ANALYSIS, true)).toBe(false);
     });
 
+    it('shows the bottom Run panel on Trading View', () => {
+        expect(shouldRenderMobileRunPanel(DBOT_TABS.TRADING_VIEW, false)).toBe(true);
+    });
+
     it.each([
         DBOT_TABS.AI_SIGNALS,
         DBOT_TABS.BULK_TRADER,
         DBOT_TABS.ADVANCED_DTRADER,
-        DBOT_TABS.TRADING_VIEW,
     ])(
         'keeps the panel hidden for tab %s',
         activeTab => {
