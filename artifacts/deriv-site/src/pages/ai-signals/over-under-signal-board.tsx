@@ -17,10 +17,16 @@ import {
     type Candle,
 } from './matches-signal-strategy';
 import { subscribeToMatchesCandleFeed, type MatchesCandleApi } from './matches-candle-feed';
+import { subscribeToAnalysisFeed, type AnalysisApiClient } from '@/pages/ai-analysis-tool/ai-analysis-feed';
 import {
     evaluateOverUnderIndicatorStatusesAtEpoch,
     type OverUnderIndicatorStatus,
 } from '@/utils/over-under-indicator-strategy';
+import {
+    calculateOverUnderRecentHitRate,
+    getOverUnderLastDigit,
+    OVER_UNDER_CONFIDENCE_TICK_WINDOW,
+} from './over-under-confidence';
 import './over-under-signal-board.scss';
 
 const LIVE_TICK_MAX_AGE_MS = 2_500;
@@ -30,9 +36,11 @@ type FeedStatus = 'connecting' | 'warming' | 'live' | 'reconnecting' | 'error';
 interface MarketFeed {
     candles: Candle[];
     tsiSamples: number[];
+    recentDigits: number[];
     feedStatus: FeedStatus;
     serverEpoch: number | null;
     lastTickAt: number | null;
+    lastDigitTickAt: number | null;
     error?: string;
 }
 
@@ -55,9 +63,11 @@ const makeInitialFeeds = (): Record<string, MarketFeed> => Object.fromEntries(
     DERIV_VOLATILITIES.map(symbol => [symbol.code, {
         candles: [],
         tsiSamples: [],
+        recentDigits: [],
         feedStatus: 'connecting' as FeedStatus,
         serverEpoch: null,
         lastTickAt: null,
+        lastDigitTickAt: null,
     }]),
 );
 
@@ -124,6 +134,7 @@ export function OverUnderSignalBoard({
     const [clockNow, setClockNow] = useState(Date.now());
     const { connectionStatus } = useApiBase();
     const api = api_base.api as unknown as MatchesCandleApi | null;
+    const tickApi = api_base.api as unknown as AnalysisApiClient | null;
 
     useEffect(() => {
         if (!active || maintenanceActive || connectionStatus !== 'opened' || !api) {
@@ -203,6 +214,72 @@ export function OverUnderSignalBoard({
     }, [active, api, connectionStatus, maintenanceActive]);
 
     useEffect(() => {
+        setFeeds(previous => Object.fromEntries(
+            DERIV_VOLATILITIES.map(symbol => [symbol.code, {
+                ...previous[symbol.code],
+                recentDigits: [],
+                lastDigitTickAt: null,
+            }]),
+        ));
+
+        if (!active || maintenanceActive || connectionStatus !== 'opened' || !tickApi) return;
+
+        const startTimers = new Set<ReturnType<typeof setTimeout>>();
+        const stopFeeds = new Set<() => void>();
+
+        DERIV_VOLATILITIES.forEach((symbol, index) => {
+            const timer = setTimeout(() => {
+                startTimers.delete(timer);
+                let pipSize: number | undefined;
+                const stop = subscribeToAnalysisFeed({
+                    api: tickApi,
+                    symbol: symbol.code,
+                    count: OVER_UNDER_CONFIDENCE_TICK_WINDOW,
+                    onHistory: (prices, historyPipSize) => {
+                        pipSize = historyPipSize;
+                        const recentDigits = prices
+                            .map(price => getOverUnderLastDigit(price, historyPipSize))
+                            .filter((digit): digit is number => digit !== null)
+                            .slice(-OVER_UNDER_CONFIDENCE_TICK_WINDOW);
+                        setFeeds(previous => updateFeed(previous, symbol.code, feed => ({
+                            ...feed,
+                            recentDigits,
+                            lastDigitTickAt: null,
+                        })));
+                    },
+                    onTick: (price, livePipSize) => {
+                        const currentPipSize = livePipSize ?? pipSize;
+                        if (currentPipSize === undefined) return;
+                        pipSize = currentPipSize;
+                        const digit = getOverUnderLastDigit(price, currentPipSize);
+                        if (digit === null) return;
+                        setFeeds(previous => updateFeed(previous, symbol.code, feed => ({
+                            ...feed,
+                            recentDigits: [...feed.recentDigits, digit].slice(-OVER_UNDER_CONFIDENCE_TICK_WINDOW),
+                            lastDigitTickAt: Date.now(),
+                        })));
+                    },
+                    onStatus: status => {
+                        if (status !== 'error') return;
+                        setFeeds(previous => updateFeed(previous, symbol.code, feed => ({
+                            ...feed,
+                            recentDigits: [],
+                            lastDigitTickAt: null,
+                        })));
+                    },
+                });
+                stopFeeds.add(stop);
+            }, index * 80);
+            startTimers.add(timer);
+        });
+
+        return () => {
+            startTimers.forEach(clearTimeout);
+            stopFeeds.forEach(stop => stop());
+        };
+    }, [active, connectionStatus, maintenanceActive, tickApi]);
+
+    useEffect(() => {
         if (!active) return;
         const timer = setInterval(() => setClockNow(Date.now()), 250);
         return () => clearInterval(timer);
@@ -277,7 +354,7 @@ export function OverUnderSignalBoard({
                 with a contracting positive histogram; Under 6/5 require Trend Strength Index 14 at 0.8–0.9, three flat updates, and a green
                 candle. The Enter Now button stays available whenever an indicator setup and fresh feed are ready.
                 Only setups with every indicator check and fresh live data are shown. 00:02 is a timing reference only;
-                qualification does not guarantee profit.
+                confidence is the observed hit rate over the latest 60 ticks, not a guaranteed probability or profit.
             </p>
             <div className='ou-board__grid'>
                 {qualifiedCards.map(({ symbol, feed, feedFresh, secondsToClose, qualifiedSetups }) => {
@@ -324,7 +401,29 @@ export function OverUnderSignalBoard({
                                             key={setup.mode}
                                             data-testid={`data-signal-option-${symbol.code}-${setup.side.toLowerCase()}-${setup.barrier}`}
                                         >
-                                            <strong>{label}</strong>
+                                            <div className='ou-board__option-heading'>
+                                                <strong>{label}</strong>
+                                                {(() => {
+                                                    const tickFeedFresh = feed.lastDigitTickAt !== null &&
+                                                        clockNow - feed.lastDigitTickAt <= LIVE_TICK_MAX_AGE_MS;
+                                                    const confidence = tickFeedFresh
+                                                        ? calculateOverUnderRecentHitRate(feed.recentDigits, setup.side, setup.barrier)
+                                                        : null;
+                                                    return (
+                                                        <span
+                                                            className='ou-board__confidence'
+                                                            title='Observed hit rate across the latest 60 ticks; historical context, not a guaranteed probability.'
+                                                            data-testid={`text-signal-confidence-${symbol.code}-${setup.mode.toLowerCase()}`}
+                                                        >
+                                                            <span>Signal confidence</span>
+                                                            <strong>{confidence === null ? 'Collecting' : `${confidence}%`}</strong>
+                                                            <small>{confidence === null
+                                                                ? `${feed.recentDigits.length}/${OVER_UNDER_CONFIDENCE_TICK_WINDOW} recent ticks · waiting for live data`
+                                                                : 'Observed hit rate · last 60 ticks'}</small>
+                                                        </span>
+                                                    );
+                                                })()}
+                                            </div>
                                             <span>{setup.indicator === 'MACD'
                                                 ? `${MATCHES_MACD_FAST_PERIOD}/${MATCHES_MACD_SLOW_PERIOD}/${MATCHES_MACD_SIGNAL_PERIOD}`
                                                 : `Trend Strength Index ${MATCHES_TSI_PERIOD} · one line`}</span>

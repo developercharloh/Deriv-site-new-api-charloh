@@ -77,3 +77,4 @@
 - [Matches signal presentation](matches-signal-presentation.md) — one Matches tab, both ranges on each market, readable mobile statuses, and the site's shared Deriv connection.
 - [Matches signal historical replay](matches-signal-replay.md) — replay historical ticks into minute candles; candle-only history cannot reproduce intraminute flatness or the two-second entry check.
 - [Deriv TradingView embed](deriv-trading-view-launch.md) — use the `/deriv` route and a full-height tab layout; the domain root can show a blank nested chart.
+- [Over/Under signal confidence](deriv-over-under-signal-confidence.md) — display recent 60-tick contract hit rate as historical context, not a guaranteed probability or an indicator-check score.
