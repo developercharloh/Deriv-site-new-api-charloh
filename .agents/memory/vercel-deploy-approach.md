@@ -19,15 +19,15 @@ Vercel's git-based build system was incompatible with the Replit pnpm monorepo:
 npm run build
 mkdir -p .vercel/output/static
 cp -r dist/. .vercel/output/static/
-echo '{"version":3}' > .vercel/output/config.json
-echo '{"orgId":"team_BQWnsBcAsW4szAjxsE8X2my1","projectId":"<VERCEL_PROJECT_ID>"}' > .vercel/project.json
-VERCEL_ORG_ID=team_BQWnsBcAsW4szAjxsE8X2my1 \
-VERCEL_PROJECT_ID=$VERCEL_PROJECT_ID \
+# Keep .vercel/project.json linked to the existing project and preserve its
+# /api/* rewrite in .vercel/output/config.json.
+VERCEL_ORG_ID=$(node -p "JSON.parse(require('fs').readFileSync('.vercel/project.json')).orgId") \
+VERCEL_PROJECT_ID=$(node -p "JSON.parse(require('fs').readFileSync('.vercel/project.json')).projectId") \
 npx vercel@latest deploy --prebuilt --prod --yes --token=$VERCEL_TOKEN
 ```
 
 ## Key facts
-- Vercel project name: `traderharlo`, org: `team_BQWnsBcAsW4szAjxsE8X2my1`; `smart-fx-tool.site` redirects to `www.smart-fx-tool.site`
+- Vercel project name: `traderharlo`; `smart-fx-tool.site` redirects to `www.smart-fx-tool.site`. Read the current team and project IDs from `.vercel/project.json`.
 - `mrcharlohfx.site` is not a domain the user uses; `smart-fx-tool.site` is the production site to verify.
 
 **Why:** The user said they no longer use `mrcharlohfx.site`.
