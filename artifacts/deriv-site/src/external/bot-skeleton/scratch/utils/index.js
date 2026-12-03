@@ -124,10 +124,24 @@ const updateDropdownField = (block, field_name, options, saved_value) => {
  * Missing family-specific blocks are intentionally skipped because multiplier
  * and accumulator strategies do not have the same duration/contract fields.
  */
-export const restoreDropdownSelections = async (workspace, saved_selections = {}, api_helpers = ApiHelpers?.instance) => {
-    if (!workspace || !api_helpers?.active_symbols || !api_helpers?.contracts_for) return;
+export const restoreDropdownSelections = async (
+    workspace,
+    saved_selections = {},
+    api_helpers = ApiHelpers?.instance
+) => {
+    if (!workspace || !api_helpers?.active_symbols || !api_helpers?.contracts_for) return false;
 
     try {
+        // Import-time block events are intentionally ignored while the XML
+        // lifecycle guard is active. Do not hydrate the dependent menus until
+        // Blockly has finished validating and connecting the imported blocks.
+        for (let attempt = 0; attempt < 100 && window.__DBOT_LOADING_XML; attempt++) {
+            await new Promise(resolve => window.setTimeout(resolve, 100));
+        }
+        if (window.__DBOT_LOADING_XML) {
+            throw new Error('Blockly XML import did not finish before dropdown restoration.');
+        }
+
         const { active_symbols, contracts_for } = api_helpers;
         await active_symbols.retrieveActiveSymbols();
 
@@ -139,7 +153,7 @@ export const restoreDropdownSelections = async (workspace, saved_selections = {}
             getWorkspaceBlock(workspace, 'trade_definition_multiplier') ||
             getWorkspaceBlock(workspace, 'trade_definition_accumulator');
 
-        if (!market_block || !trade_type_block) return;
+        if (!market_block || !trade_type_block) return false;
 
         const market_field = market_block.getField('MARKET_LIST');
         const submarket_field = market_block.getField('SUBMARKET_LIST');
@@ -211,10 +225,65 @@ export const restoreDropdownSelections = async (workspace, saved_selections = {}
             .forEach((block, index) => {
                 updateDropdownField(block, 'PURCHASE_LIST', purchase_options, saved_selections.PURCHASE_LIST?.[index]);
             });
+
+        // The direct menu restoration above deliberately suppresses Blockly
+        // events to avoid racing asynchronous option updates. Re-run the
+        // handlers that also update DBot's selected market and tick subscription.
+        const events = window.Blockly?.Events;
+        if (events?.BLOCK_CHANGE) {
+            const symbol_event = {
+                type: events.BLOCK_CHANGE,
+                blockId: market_block.id,
+                name: 'SYMBOL_LIST',
+                group: 'dbot-post-load',
+            };
+            market_block.onchange?.(symbol_event);
+            trade_type_block.onchange?.(symbol_event);
+
+            const trade_type_event = {
+                type: events.BLOCK_CHANGE,
+                blockId: trade_type_block.id,
+                name: 'TRADETYPE_LIST',
+                group: 'dbot-post-load',
+            };
+            contract_type_block?.onchange?.(trade_type_event);
+            if (duration_block) {
+                duration_block.selected_market = market;
+                duration_block.selected_symbol = symbol;
+                duration_block.selected_trade_type_category = trade_type_category;
+                duration_block.selected_trade_type = trade_type;
+                duration_block.selected_duration =
+                    duration_block.getFieldValue?.('DURATIONTYPE_LIST') || duration_block.selected_duration;
+                duration_block.onchange?.(trade_type_event);
+            }
+        }
+
+        const matchesSavedValue = (block, fieldName, values, index = 0) => {
+            const expected = values?.[index];
+            const field = block?.getField?.(fieldName);
+            return !expected || !field || field.getValue?.() === expected;
+        };
+        const purchase_blocks = workspace
+            .getAllBlocks(false)
+            .filter(block => block.getField?.('PURCHASE_LIST'));
+        const selections_restored = [
+            matchesSavedValue(market_block, 'MARKET_LIST', saved_selections.MARKET_LIST),
+            matchesSavedValue(market_block, 'SUBMARKET_LIST', saved_selections.SUBMARKET_LIST),
+            matchesSavedValue(market_block, 'SYMBOL_LIST', saved_selections.SYMBOL_LIST),
+            matchesSavedValue(trade_type_block, 'TRADETYPECAT_LIST', saved_selections.TRADETYPECAT_LIST),
+            matchesSavedValue(trade_type_block, 'TRADETYPE_LIST', saved_selections.TRADETYPE_LIST),
+            matchesSavedValue(contract_type_block, 'TYPE_LIST', saved_selections.TYPE_LIST),
+            matchesSavedValue(duration_block, 'DURATIONTYPE_LIST', saved_selections.DURATIONTYPE_LIST),
+            ...purchase_blocks.map((block, index) =>
+                matchesSavedValue(block, 'PURCHASE_LIST', saved_selections.PURCHASE_LIST, index)
+            ),
+        ];
+        return selections_restored.every(Boolean);
     } catch (error) {
         // A failed API hydration must not turn an otherwise valid XML import
         // into an invalid-strategy error. The next editor event can retry it.
         console.error('Error restoring imported dropdown selections:', error);
+        return false;
     }
 };
 

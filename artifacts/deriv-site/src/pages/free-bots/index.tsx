@@ -3,7 +3,11 @@ import { observer } from 'mobx-react-lite';
 import { useStore } from '@/hooks/useStore';
 import { DBOT_TABS } from '@/constants/bot-contents';
 import { DBot } from '@/external/bot-skeleton';
-import { loadWorkspace, scheduleWorkspaceReveal } from '@/external/bot-skeleton/scratch/utils';
+import {
+    loadWorkspace,
+    restoreDropdownSelections,
+    scheduleWorkspaceReveal,
+} from '@/external/bot-skeleton/scratch/utils';
 import {
     acquireBlocklyXmlImportGuard,
     BLOCKLY_XML_IMPORT_SETTLE_MS,
@@ -967,22 +971,14 @@ function withPostLoadBlocklyEventGroup<T>(callback: () => T): T {
 async function postLoadReapplyFields(
     ws: any,
     desired: ImportedTradeFields
-): Promise<void> {
+): Promise<boolean> {
     const delay = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
     const getDurBlock = (): any =>
         ws.getAllBlocks(true).find((b: any) => b.type === 'trade_definition_tradeoptions');
-    const getMarketBlock = (): any =>
-        ws.getAllBlocks(true).find((b: any) => b.type === 'trade_definition_market');
-    const getTradeTypeBlock = (): any =>
-        ws.getAllBlocks(true).find((b: any) => b.type === 'trade_definition_tradetype');
-    const getContractTypeBlock = (): any =>
-        ws.getAllBlocks(true).find((b: any) => b.type === 'trade_definition_contracttype');
     const getPurchaseBlocks = (): any[] =>
         ws.getAllBlocks(true).filter((b: any) => b.getField?.('PURCHASE_LIST'));
 
-    const tradeTypeBlock = getTradeTypeBlock();
-    const contractTypeBlock = getContractTypeBlock();
     const durationBlock = getDurBlock();
 
     const optionsContain = (block: any, fieldName: string, value?: string): boolean => {
@@ -999,79 +995,44 @@ async function postLoadReapplyFields(
         return false;
     };
 
-    const triggerCascade = (block: any, name: string, blockId: string): void => {
-        if (!block?.onchange) return;
-        block.onchange({
-            type: (window as any).Blockly.Events.BLOCK_CHANGE,
-            blockId,
-            name,
-            group: POST_LOAD_EVENT_GROUP,
-        });
-    };
-
     // The trade-type onchange handler ignores symbol/category events while the
     // XML lifecycle guard is active. Wait for the importer to release it.
-    for (let i = 0; i < 50 && (window as any).__DBOT_LOADING_XML; i++) {
+    for (let i = 0; i < 100 && (window as any).__DBOT_LOADING_XML; i++) {
         await delay(200);
     }
+    if ((window as any).__DBOT_LOADING_XML) {
+        throw new Error('Blockly is still finishing the bot import. Please try loading it again.');
+    }
 
-    // Seed the market menus directly from active_symbols. Waiting for these
-    // options is circular: their own parent-change events are what populate them.
-    let activeSymbols: any;
+    // Wait for the API helpers to exist, then restore every dependent menu in
+    // parent-to-child order. This avoids relying on one synthetic symbol event,
+    // which can arrive before contracts_for is ready on a freshly mounted Builder.
+    let apiHelpers: any;
     for (let i = 0; i < 50; i++) {
-        activeSymbols = (ApiHelpers as any)?.instance?.active_symbols;
-        if (activeSymbols) break;
+        apiHelpers = (ApiHelpers as any)?.instance;
+        if (apiHelpers?.active_symbols && apiHelpers?.contracts_for) break;
         await delay(300);
     }
-
-    const marketBlock = getMarketBlock();
-    if (marketBlock && activeSymbols) {
-        const updateField = (fieldName: string, options: any[][], defaultValue?: string) => {
-            marketBlock.getField(fieldName)?.updateOptions?.(options, {
-                default_value: defaultValue,
-                should_pretend_empty: true,
-                event_group: POST_LOAD_EVENT_GROUP,
-            });
-        };
-        updateField('MARKET_LIST', activeSymbols.getMarketDropdownOptions(), desired.market);
-        updateField(
-            'SUBMARKET_LIST',
-            activeSymbols.getSubmarketDropdownOptions(desired.market),
-            desired.submarket
-        );
-        updateField(
-            'SYMBOL_LIST',
-            activeSymbols.getSymbolDropdownOptions(desired.submarket),
-            desired.symbol
-        );
+    if (!apiHelpers?.active_symbols || !apiHelpers?.contracts_for) {
+        throw new Error('The market data service is not ready to restore this bot.');
     }
 
-    if (marketBlock && tradeTypeBlock) {
-        // Ensure contracts_for receives the restored symbol even if Blockly
-        // suppresses the automatic event because the value did not change.
-        triggerCascade(tradeTypeBlock, 'SYMBOL_LIST', marketBlock.id);
-        if (await waitForOption(tradeTypeBlock, 'TRADETYPECAT_LIST', desired.tradeTypeCategory)) {
-            withPostLoadBlocklyEventGroup(() =>
-                tradeTypeBlock.setFieldValue(desired.tradeTypeCategory, 'TRADETYPECAT_LIST')
-            );
-            triggerCascade(tradeTypeBlock, 'TRADETYPECAT_LIST', tradeTypeBlock.id);
-        }
-        if (await waitForOption(tradeTypeBlock, 'TRADETYPE_LIST', desired.tradeType)) {
-            withPostLoadBlocklyEventGroup(() =>
-                tradeTypeBlock.setFieldValue(desired.tradeType, 'TRADETYPE_LIST')
-            );
-            triggerCascade(tradeTypeBlock, 'TRADETYPE_LIST', tradeTypeBlock.id);
-        }
-    }
-
-    // Contract type options depend on the restored trade type. Restore the
-    // saved value before rebuilding purchase options so non-callput families
-    // (for example digits and accumulators) do not fall back to callput.
-    if (contractTypeBlock && (await waitForOption(contractTypeBlock, 'TYPE_LIST', desired.contractType))) {
-        withPostLoadBlocklyEventGroup(() =>
-            contractTypeBlock.setFieldValue(desired.contractType, 'TYPE_LIST')
-        );
-        triggerCascade(contractTypeBlock, 'TYPE_LIST', contractTypeBlock.id);
+    const restored = await restoreDropdownSelections(
+        ws,
+        {
+            MARKET_LIST: desired.market ? [desired.market] : [],
+            SUBMARKET_LIST: desired.submarket ? [desired.submarket] : [],
+            SYMBOL_LIST: desired.symbol ? [desired.symbol] : [],
+            TRADETYPECAT_LIST: desired.tradeTypeCategory ? [desired.tradeTypeCategory] : [],
+            TRADETYPE_LIST: desired.tradeType ? [desired.tradeType] : [],
+            TYPE_LIST: desired.contractType ? [desired.contractType] : [],
+            DURATIONTYPE_LIST: desired.durationType ? [desired.durationType] : [],
+            PURCHASE_LIST: desired.purchaseTypes ?? [],
+        },
+        apiHelpers
+    );
+    if (!restored) {
+        throw new Error('Some bot dropdown choices could not be restored. Please load the bot again.');
     }
 
     // Helper: apply all the critical field values
@@ -1110,7 +1071,9 @@ async function postLoadReapplyFields(
         getDurBlock()?.updateDurationInput?.(false, false);
         await delay(POLL_MS);
     }
-    if (!ready) return;
+    if (!ready) {
+        throw new Error('The bot’s duration options did not finish loading. Please try again.');
+    }
 
     // Apply immediately once the API cascade has populated options
     applyFields();
@@ -1120,6 +1083,7 @@ async function postLoadReapplyFields(
     // firing after our initial applyFields() call.
     await delay(3000);
     if (optionsContain(getDurBlock(), 'DURATIONTYPE_LIST', desired.durationType)) applyFields();
+    return true;
 }
 
 // ─── Bot Card ─────────────────────────────────────────────────────────────────
@@ -1319,23 +1283,14 @@ const BotCard: React.FC<{
                 scheduleWorkspaceReveal(Blockly.derivWorkspace);
              }, 6000);
 
+            // Do not report the bot as loaded while its API-backed fields are
+            // blank. Restore them first, then reveal the finished workspace.
+            await postLoadReapplyFields(Blockly.derivWorkspace, importedTradeFields);
+            scheduleWorkspaceReveal(Blockly.derivWorkspace);
             setStatus('loaded');
             store.journal.setActiveBotTemplateId(bot.id);
             store.save_modal.updateBotName(bot.name);
             setWorkspaceBotTemplateIdentity(Blockly.derivWorkspace, bot.id);
-
-            // ROOT CAUSE FIX — blank duration/purchase dropdowns:
-            // Restore can wait longer than the Builder's initial mobile reveal
-            // window while the Deriv symbol/contract menus load. Re-anchor the
-            // actual imported workspace only after those async field updates
-            // finish, so a late Blockly metrics refresh cannot leave the roots
-            // scrolled below the mobile viewport.
-            void postLoadReapplyFields(Blockly.derivWorkspace, importedTradeFields)
-                .then(() => scheduleWorkspaceReveal(Blockly.derivWorkspace))
-                .catch(error => {
-                    console.error('[Free Bots] Could not finish restoring bot dropdowns.', error);
-                    scheduleWorkspaceReveal(Blockly.derivWorkspace);
-                });
             return true;
         } catch (err: any) {
             setStatus('error');

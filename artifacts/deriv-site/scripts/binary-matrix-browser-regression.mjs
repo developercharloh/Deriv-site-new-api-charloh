@@ -48,6 +48,17 @@ const activeSymbolsFixture = [
         pip_size: 2,
     },
     {
+        symbol: '1HZ25V',
+        display_name: 'Volatility 25 (1s) Index',
+        market: 'synthetic_index',
+        market_display_name: 'Synthetic Indices',
+        submarket: 'random_index',
+        submarket_display_name: 'Continuous Indices',
+        exchange_is_open: 1,
+        is_open: 1,
+        pip_size: 2,
+    },
+    {
         symbol: 'R_25',
         display_name: 'Volatility 25 Index',
         market: 'synthetic_index',
@@ -2082,9 +2093,19 @@ const run = async () => {
                             return counts;
                         }, {});
                     const state = window.__binaryMatrixInterpreterTest;
+                    const fieldValue = (type, name) =>
+                        blocks.find(block => block.type === type)?.getFieldValue(name) || '';
                     return {
                         roots: roots.map(block => block.type),
                         allBlockTypes,
+                        tradeParameters: {
+                            market: fieldValue('trade_definition_market', 'MARKET_LIST'),
+                            submarket: fieldValue('trade_definition_market', 'SUBMARKET_LIST'),
+                            symbol: fieldValue('trade_definition_market', 'SYMBOL_LIST'),
+                            category: fieldValue('trade_definition_tradetype', 'TRADETYPECAT_LIST'),
+                            tradeType: fieldValue('trade_definition_tradetype', 'TRADETYPE_LIST'),
+                            contractType: fieldValue('trade_definition_contracttype', 'TYPE_LIST'),
+                        },
                         renderedRootCount: roots.filter(block =>
                             block.svgGroup_?.isConnected && block.svgGroup_.querySelector('path')
                         ).length,
@@ -2129,6 +2150,18 @@ const run = async () => {
             }
             if (result.buyRequests.length > 0) {
                 throw new Error(`Even Odd Strike Eagle bought before Run was pressed: ${JSON.stringify(result)}`);
+            }
+            if (
+                result.tradeParameters?.market !== 'synthetic_index' ||
+                result.tradeParameters?.submarket !== 'random_index' ||
+                result.tradeParameters?.symbol !== '1HZ25V' ||
+                result.tradeParameters?.category !== 'digits' ||
+                result.tradeParameters?.tradeType !== 'evenodd' ||
+                result.tradeParameters?.contractType !== 'both'
+            ) {
+                throw new Error(
+                    `Even Odd Strike Eagle loaded with incomplete trade dropdowns: ${JSON.stringify(result.tradeParameters)}`
+                );
             }
             if (/Could not load Even Odd Strike Eagle|mandatory and cannot be/i.test(result.journal)) {
                 throw new Error(`Even Odd Strike Eagle reported load errors: ${JSON.stringify(result)}`);
