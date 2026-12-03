@@ -2,6 +2,11 @@ import { macdSnapshot } from '@/external/indicators';
 
 export type EvenOddBeastSide = 'EVEN' | 'ODD';
 
+const THIRD_DECIMAL_DIGIT_MARKETS = new Set(['1HZ15V', '1HZ30V', '1HZ90V']);
+
+export const getEvenOddBeastDigitPlace = (symbol?: string): 2 | 3 =>
+    THIRD_DECIMAL_DIGIT_MARKETS.has(String(symbol ?? '').toUpperCase()) ? 3 : 2;
+
 export type EvenOddBeastAnalysis = {
     candleTime: number | null;
     candleDigit: number | null;
@@ -56,10 +61,10 @@ const finite = (value: unknown) => {
 
 const candleTimeOf = (candle: any) => finite(candle?.open_time ?? candle?.time ?? candle?.epoch);
 
-const secondDecimalDigit = (value: number, precision: number) => {
-    if (!Number.isInteger(precision) || precision < 2 || precision > 10) return null;
+const decimalDigitAtPlace = (value: number, precision: number, place: 2 | 3) => {
+    if (!Number.isInteger(precision) || precision < place || precision > 10) return null;
     const decimals = Math.abs(value).toFixed(precision).split('.')[1];
-    return decimals?.length >= 2 ? Number(decimals[1]) : null;
+    return decimals?.length >= place ? Number(decimals[place - 1]) : null;
 };
 
 const averageLast = (candles: Array<{ close: number }>, count: number) => {
@@ -71,10 +76,12 @@ export const analyzeEvenOddBeastCandles = ({
     candles,
     pipSize,
     expectedCandleTime,
+    symbol,
 }: {
     candles: unknown;
     pipSize: unknown;
     expectedCandleTime: number;
+    symbol?: string;
 }): EvenOddBeastAnalysis => {
     const source = Array.isArray(candles) ? candles : [];
     const normalized = source
@@ -145,8 +152,9 @@ export const analyzeEvenOddBeastCandles = ({
         return { ...emptyAnalysis('waiting_for_candles'), candleTime: current.time };
     }
 
-    const candleDigit = secondDecimalDigit(current.close, precision);
-    const movingAverageDigit = secondDecimalDigit(movingAverage, precision);
+    const digitPlace = getEvenOddBeastDigitPlace(symbol);
+    const candleDigit = decimalDigitAtPlace(current.close, precision, digitPlace);
+    const movingAverageDigit = decimalDigitAtPlace(movingAverage, precision, digitPlace);
     if (candleDigit === null || movingAverageDigit === null) {
         return { ...emptyAnalysis('precision_unavailable'), candleTime: current.time };
     }

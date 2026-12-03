@@ -1,4 +1,7 @@
-import { analyzeEvenOddBeastCandles } from '../even-odd-beast-strategy';
+import {
+    analyzeEvenOddBeastCandles,
+    getEvenOddBeastDigitPlace,
+} from '../even-odd-beast-strategy';
 
 const candleStart = 1_700_000_040;
 
@@ -49,6 +52,17 @@ const buildCandles = (direction: 'up' | 'down', matchedParity: 'EVEN' | 'ODD') =
 };
 
 describe('Even Odd Beast candle analysis', () => {
+    it.each([
+        ['1HZ15V', 3],
+        ['1HZ30V', 3],
+        ['1HZ90V', 3],
+        ['1HZ10V', 2],
+        ['1HZ25V', 2],
+        ['R_25', 2],
+    ] as const)('uses the requested decimal place for %s', (symbol, place) => {
+        expect(getEvenOddBeastDigitPlace(symbol)).toBe(place);
+    });
+
     it('allows Even only when an even decimal match and bearish conditions align', () => {
         const { analysis } = buildCandles('down', 'EVEN');
 

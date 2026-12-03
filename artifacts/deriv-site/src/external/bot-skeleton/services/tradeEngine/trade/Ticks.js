@@ -1821,6 +1821,7 @@ export default Engine =>
                                 candles,
                                 pipSize: this.getPipSize(),
                                 expectedCandleTime: Math.floor(brokerEpoch / 60) * 60,
+                                symbol: this.symbol,
                             })
                         ),
                 };

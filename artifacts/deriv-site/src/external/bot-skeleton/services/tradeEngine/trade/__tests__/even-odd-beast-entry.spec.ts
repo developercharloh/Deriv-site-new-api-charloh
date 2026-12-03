@@ -41,7 +41,66 @@ const makeBullishCandles = (matchedParity: 'EVEN' | 'ODD' = 'ODD') => {
     throw new Error('Could not make a bullish Odd fixture.');
 };
 
+const makeThirdPlaceOnlyBullishMatch = () => {
+    const candles = Array.from({ length: 50 }, (_, index) => {
+        const close = 100_000 + index * index * index * 10 + 0.123;
+        return {
+            time: candleStart - (49 - index) * 60,
+            open: close - 1,
+            high: close,
+            low: close - 1,
+            close,
+        };
+    });
+
+    const finalCandle = candles[candles.length - 1];
+    const baseClose = finalCandle.close;
+    for (let offset = 0; offset < 1_000; offset += 1) {
+        finalCandle.close = baseClose + offset / 1_000;
+        finalCandle.open = finalCandle.close - 1;
+        finalCandle.high = finalCandle.close;
+        finalCandle.low = finalCandle.open;
+
+        const targetAnalysis = analyzeEvenOddBeastCandles({
+            candles,
+            pipSize: 3,
+            expectedCandleTime: candleStart,
+            symbol: '1HZ15V',
+        });
+        const standardAnalysis = analyzeEvenOddBeastCandles({
+            candles,
+            pipSize: 3,
+            expectedCandleTime: candleStart,
+            symbol: '1HZ25V',
+        });
+        if (
+            targetAnalysis.signal === 'ODD' &&
+            standardAnalysis.reason === 'decimal_digits_do_not_match'
+        ) {
+            return candles;
+        }
+    }
+
+    throw new Error('Could not make a third-place-only bullish fixture.');
+};
+
 describe('Even Odd Beast live entry gate', () => {
+    it('uses the third decimal match for the selected target market entry gate', async () => {
+        const Engine = Ticks(BaseEngine as any);
+        const engine: any = new Engine();
+        const candles = makeThirdPlaceOnlyBullishMatch();
+        const epoch = candleStart + 30;
+        engine.symbol = '1HZ15V';
+        engine.latestTick = { epoch, quote: '123456.1230' };
+        engine.$scope = { ticksService: { request: jest.fn().mockResolvedValue(candles) } };
+        engine.getPurchaseConditionTick = jest.fn(() => epoch);
+        engine.getPipSize = jest.fn(() => 3);
+        engine.getActiveContractIds = jest.fn(() => []);
+
+        await expect(engine.getEvenOddBeastSignal('ODD', 'LOCKED')).resolves.toBe(true);
+        expect(engine.evenOddBeastActiveSide).toBe('ODD');
+    });
+
     it('waits for the AI-selected setup side when signal-lock mode is enabled', async () => {
         const Engine = Ticks(BaseEngine as any);
         const engine: any = new Engine();

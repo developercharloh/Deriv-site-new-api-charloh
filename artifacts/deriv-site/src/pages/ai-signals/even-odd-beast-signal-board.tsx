@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DERIV_CONTINUOUS_VOLATILITIES, type DerivVolatility } from '@/utils/deriv-volatilities';
-import { analyzeEvenOddBeastCandles, type EvenOddBeastAnalysis } from '@/utils/even-odd-beast-strategy';
+import {
+    analyzeEvenOddBeastCandles,
+    getEvenOddBeastDigitPlace,
+    type EvenOddBeastAnalysis,
+} from '@/utils/even-odd-beast-strategy';
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { useApiBase } from '@/hooks/useApiBase';
 import {
@@ -182,7 +186,11 @@ function setupStatus(analysis: EvenOddBeastAnalysis, feedFresh: boolean, active:
     return { label: 'Waiting for a complete setup', ready: false };
 }
 
-function getEvenOddSetupChecks(analysis: EvenOddBeastAnalysis, side: 'EVEN' | 'ODD') {
+function getEvenOddSetupChecks(
+    analysis: EvenOddBeastAnalysis,
+    side: 'EVEN' | 'ODD',
+    digitPlace: 2 | 3,
+) {
     const even = side === 'EVEN';
     return [
         { label: `${even ? 'Red' : 'Green'} candle`, met: analysis.candleColor === (even ? 'RED' : 'GREEN') },
@@ -190,7 +198,7 @@ function getEvenOddSetupChecks(analysis: EvenOddBeastAnalysis, side: 'EVEN' | 'O
         { label: `MA9 ${even ? 'falling' : 'rising'}`, met: analysis.movingAverageTrend === (even ? 'FALLING' : 'RISING') },
         { label: `MACD histogram ${even ? 'negative' : 'positive'}`, met: analysis.macdHistogram !== null && (even ? analysis.macdHistogram < 0 : analysis.macdHistogram > 0) },
         { label: `MACD ${even ? 'falling' : 'rising'}`, met: analysis.macdTrend === (even ? 'FALLING' : 'RISING') },
-        { label: 'Candle and MA9 decimal digits match', met: analysis.matchedDigit !== null },
+        { label: `Candle and MA9 ${digitPlace === 3 ? '3rd' : '2nd'} decimal digits match`, met: analysis.matchedDigit !== null },
     ];
 }
 
@@ -297,6 +305,7 @@ export function EvenOddBeastSignalBoard({
             candles: feed.candles,
             pipSize: feed.pipSize,
             expectedCandleTime,
+            symbol: symbol.code,
         });
         return {
             symbol,
@@ -426,6 +435,7 @@ export function EvenOddBeastSignalBoard({
                 ODD: green candle above a rising MA9, with a positive and rising MACD histogram.
                 EVEN: red candle below a falling MA9, with a negative and falling MACD histogram.
                 Only setups passing every condition, including matching candle and MA9 decimal digits, are shown.
+                1HZ15V, 1HZ30V, and 1HZ90V use the third decimal place; other markets use the second.
                 Qualification does not guarantee profit.
             </div>
 
@@ -443,7 +453,8 @@ export function EvenOddBeastSignalBoard({
                     const canTrade = canTradeEvenOddBeastSignal(analysis, feedFresh);
                     const histogram = analysis.macdHistogram;
                     const candidateSide = analysis.candleColor === 'RED' ? 'EVEN' : 'ODD';
-                    const setupChecks = getEvenOddSetupChecks(analysis, candidateSide);
+                    const digitPlace = getEvenOddBeastDigitPlace(symbol.code);
+                    const setupChecks = getEvenOddSetupChecks(analysis, candidateSide, digitPlace);
                     const statusLabel = isRecent
                         ? `RECENT · LOAD ${loadSecondsLeft}s`
                         : setupStatus(analysis, feedFresh, active).label;
