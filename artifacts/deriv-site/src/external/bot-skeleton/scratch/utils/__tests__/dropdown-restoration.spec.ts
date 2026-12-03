@@ -153,4 +153,52 @@ describe('Blockly dropdown restoration', () => {
             )
         ).resolves.toBe(false);
     });
+
+    it('stops waiting when broker dropdown data does not arrive', async () => {
+        jest.useFakeTimers();
+        const marketBlock = makeBlock('trade_definition_market', {
+            MARKET_LIST: makeField(),
+            SUBMARKET_LIST: makeField(),
+            SYMBOL_LIST: makeField(),
+        });
+        const tradeTypeBlock = makeBlock('trade_definition_tradetype', {
+            TRADETYPECAT_LIST: makeField(),
+            TRADETYPE_LIST: makeField(),
+        });
+        const activeSymbols = {
+            retrieveActiveSymbols: jest.fn(async () => []),
+            getMarketDropdownOptions: () => [['Derived', 'synthetic_index']],
+            getSubmarketDropdownOptions: () => [['Continuous Indices', 'random_index']],
+            getSymbolDropdownOptions: () => [['Volatility 10 (1s) Index', '1HZ10V']],
+        };
+        const contractsFor = {
+            getTradeTypeCategories: jest.fn(() => new Promise(() => undefined)),
+            getTradeTypes: jest.fn(async () => [['Even/Odd', 'evenodd']]),
+            getDurations: jest.fn(async () => [{ display: 'Ticks', unit: 't' }]),
+        };
+        const logSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        try {
+            const restoration = restoreDropdownSelections(
+                { getAllBlocks: () => [marketBlock, tradeTypeBlock] },
+                {
+                    MARKET_LIST: ['synthetic_index'],
+                    SUBMARKET_LIST: ['random_index'],
+                    SYMBOL_LIST: ['1HZ10V'],
+                    TRADETYPECAT_LIST: ['digits'],
+                    TRADETYPE_LIST: ['evenodd'],
+                },
+                { active_symbols: activeSymbols, contracts_for: contractsFor } as any
+            );
+
+            await Promise.resolve();
+            await Promise.resolve();
+            await jest.advanceTimersByTimeAsync(12_000);
+            await expect(restoration).resolves.toBe(false);
+            expect(contractsFor.getTradeTypeCategories).toHaveBeenCalledTimes(1);
+        } finally {
+            logSpy.mockRestore();
+            jest.useRealTimers();
+        }
+    });
 });

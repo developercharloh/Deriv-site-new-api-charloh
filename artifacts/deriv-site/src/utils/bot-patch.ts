@@ -1037,7 +1037,14 @@ export async function restoreEvenOddBeastWorkspace(
         DURATIONTYPE_LIST: ['t'],
         PURCHASE_LIST: [contractType],
     };
-    await restoreDropdownSelections(workspace, expectedSelections, (ApiHelpers as any)?.instance);
+    const selectionsRestored = await restoreDropdownSelections(
+        workspace,
+        expectedSelections,
+        (ApiHelpers as any)?.instance
+    );
+    if (!selectionsRestored) {
+        throw new Error('Could not load Even Odd Beast market settings. Check the connection and try again.');
+    }
 
     const getBlock = (type: string) =>
         workspace.getAllBlocks(true).find((block: any) => block.type === type);

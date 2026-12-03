@@ -142,8 +142,25 @@ export const restoreDropdownSelections = async (
             throw new Error('Blockly XML import did not finish before dropdown restoration.');
         }
 
+        // A slow or disconnected broker must not leave the Save & Run action
+        // loading forever while dropdown data is fetched.
+        const restoreDeadline = Date.now() + 12_000;
+        const waitForDropdownData = (promise, label) => {
+            const remainingMs = Math.max(0, restoreDeadline - Date.now());
+            let timeoutId;
+            return Promise.race([
+                Promise.resolve(promise),
+                new Promise((_, reject) => {
+                    timeoutId = setTimeout(
+                        () => reject(new Error(`Timed out loading ${label}.`)),
+                        remainingMs
+                    );
+                }),
+            ]).finally(() => clearTimeout(timeoutId));
+        };
+
         const { active_symbols, contracts_for } = api_helpers;
-        await active_symbols.retrieveActiveSymbols();
+        await waitForDropdownData(active_symbols.retrieveActiveSymbols(), 'market choices');
 
         const market_block = getWorkspaceBlock(workspace, 'trade_definition_market');
         const trade_type_block = getWorkspaceBlock(workspace, 'trade_definition_tradetype');
@@ -183,7 +200,10 @@ export const restoreDropdownSelections = async (
         );
         const symbol = symbol_field?.getValue?.();
 
-        const category_options = await contracts_for.getTradeTypeCategories(market, submarket, symbol);
+        const category_options = await waitForDropdownData(
+            contracts_for.getTradeTypeCategories(market, submarket, symbol),
+            'trade categories'
+        );
         updateDropdownField(
             trade_type_block,
             'TRADETYPECAT_LIST',
@@ -192,11 +212,9 @@ export const restoreDropdownSelections = async (
         );
         const trade_type_category = trade_type_block.getField('TRADETYPECAT_LIST')?.getValue?.();
 
-        const trade_type_options = await contracts_for.getTradeTypes(
-            market,
-            submarket,
-            symbol,
-            trade_type_category
+        const trade_type_options = await waitForDropdownData(
+            contracts_for.getTradeTypes(market, submarket, symbol, trade_type_category),
+            'trade types'
         );
         updateDropdownField(trade_type_block, 'TRADETYPE_LIST', trade_type_options, saved_selections.TRADETYPE_LIST?.[0]);
         const trade_type = trade_type_block.getField('TRADETYPE_LIST')?.getValue?.();
@@ -209,7 +227,10 @@ export const restoreDropdownSelections = async (
         const contract_type = contract_type_block?.getField('TYPE_LIST')?.getValue?.() || 'both';
 
         if (duration_block?.getField('DURATIONTYPE_LIST')) {
-            const durations = await contracts_for.getDurations(symbol, trade_type);
+            const durations = await waitForDropdownData(
+                contracts_for.getDurations(symbol, trade_type),
+                'contract durations'
+            );
             updateDropdownField(
                 duration_block,
                 'DURATIONTYPE_LIST',

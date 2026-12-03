@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { useApiBase } from '@/hooks/useApiBase';
 import {
@@ -113,5 +113,44 @@ describe('Even Odd Beast setup signal board', () => {
         expect(screen.getByText(/red candle below a falling MA9/)).toBeInTheDocument();
         expect(screen.queryByText(/entry digit/i)).not.toBeInTheDocument();
         expect(screen.queryByText(/Candle and MA9 decimal digits match/)).not.toBeInTheDocument();
+    });
+
+    it('releases the live candle feed when the run setup pauses the board', async () => {
+        jest.useFakeTimers();
+        (useApiBase as jest.Mock).mockReturnValue({ connectionStatus: 'opened' });
+        const send = jest.fn((request: Record<string, unknown>) => Promise.resolve({
+            req_id: request.req_id,
+            candles: [{ epoch: 120, open: 1, high: 3, low: 1, close: 2 }],
+            subscription: { id: `sub-${request.ticks_history}` },
+        }));
+        const unsubscribe = jest.fn();
+        (api_base as any).api = {
+            send,
+            onMessage: () => ({
+                subscribe: () => ({ unsubscribe }),
+            }),
+        };
+
+        try {
+            const props = {
+                onToggle: jest.fn(),
+                maintenanceActive: false,
+                onSelectSignal: jest.fn(),
+            };
+            const view = render(<EvenOddBeastSignalBoard {...props} active />);
+            await act(async () => {
+                jest.advanceTimersByTime(700);
+                await Promise.resolve();
+                await Promise.resolve();
+                await Promise.resolve();
+            });
+
+            view.rerender(<EvenOddBeastSignalBoard {...props} active={false} />);
+
+            expect(unsubscribe).toHaveBeenCalledTimes(1);
+            expect(send).toHaveBeenCalledWith(expect.objectContaining({ forget: expect.any(String) }));
+        } finally {
+            jest.useRealTimers();
+        }
     });
 });

@@ -116,6 +116,44 @@ describe('TicksService subscription recovery', () => {
         expect(api.send).toHaveBeenCalledTimes(2);
     });
 
+    it('clears a stale candle stream and retries once instead of surfacing AlreadySubscribed', async () => {
+        const candleRequests: Record<string, unknown>[] = [];
+        const forgetAll = jest.fn(() => Promise.resolve({}));
+        const api = {
+            send: jest.fn((payload: Record<string, unknown>) => {
+                if (payload.ticks_history) {
+                    candleRequests.push(payload);
+                    if (candleRequests.length === 1) {
+                        return Promise.reject({
+                            error: {
+                                code: 'AlreadySubscribed',
+                                message: 'You are already subscribed to 1HZ10V candles',
+                            },
+                        });
+                    }
+                    return Promise.resolve({
+                        candles: [{ open: '1.11', high: '1.22', low: '1.10', close: '1.20', epoch: 60 }],
+                    });
+                }
+                return Promise.resolve({});
+            }),
+            forgetAll,
+            onMessage: () => ({
+                subscribe: () => ({ unsubscribe: jest.fn() }),
+            }),
+        };
+        (api_base as any).api = api;
+        (api_base as any).pip_sizes = { '1HZ10V': 2 };
+
+        const service = new TicksService();
+        const candles = await service.request({ symbol: '1HZ10V', granularity: 60 });
+
+        expect(candles).toHaveLength(1);
+        expect(candleRequests).toHaveLength(2);
+        expect(candleRequests[0]).toMatchObject({ style: 'candles', granularity: 60, subscribe: 1 });
+        expect(forgetAll).toHaveBeenCalledWith('candles');
+    });
+
     it('refreshes pip sizes after an early empty initialization', async () => {
         (api_base as any).pip_sizes = {};
         const service = new TicksService();

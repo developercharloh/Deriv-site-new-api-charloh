@@ -276,7 +276,7 @@ export function EvenOddBeastSignalBoard({
 
     useEffect(() => {
         if (!active) return;
-        const timer = setInterval(() => setClockNow(Date.now()), 500);
+        const timer = setInterval(() => setClockNow(Date.now()), 1_000);
         return () => clearInterval(timer);
     }, [active]);
 

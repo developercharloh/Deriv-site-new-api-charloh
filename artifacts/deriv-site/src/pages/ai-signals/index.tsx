@@ -1654,7 +1654,7 @@ const AiSignalsPage: React.FC = () => {
                 {/* ── Live Signal Feed — valid signals only ─────────────────── */}
                 {tradeType === 'over_under' ? (
                     <OverUnderSignalBoard
-                        active={watchActive}
+                        active={watchActive && !selectedOverUnderSignal}
                         onToggle={() => setWatchActive(previous => !previous)}
                         maintenanceActive={maintenanceActive}
                         onSelectSignal={selection => {
@@ -1664,7 +1664,7 @@ const AiSignalsPage: React.FC = () => {
                     />
                 ) : tradeType === 'matches_differs' ? (
                     <MatchesSignalSection
-                        active={watchActive}
+                        active={watchActive && !selectedMatchesSignal}
                         onToggle={() => setWatchActive(previous => !previous)}
                         maintenanceActive={maintenanceActive}
                         onSelectSignal={selection => {
@@ -1674,7 +1674,7 @@ const AiSignalsPage: React.FC = () => {
                     />
                 ) : tradeType === 'even_odd' ? (
                     <EvenOddBeastSignalBoard
-                        active={watchActive}
+                        active={watchActive && !selectedEvenOddSignal}
                         onToggle={() => setWatchActive(previous => !previous)}
                         maintenanceActive={maintenanceActive}
                         onSelectSignal={selection => {
