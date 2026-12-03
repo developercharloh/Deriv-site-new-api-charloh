@@ -1,0 +1,98 @@
+import { restoreDropdownSelections } from '@/external/bot-skeleton/scratch/utils';
+import {
+    restoreEvenOddBeastWorkspace,
+    restoreMatchesKingWorkspaceSymbol,
+} from '../bot-patch';
+
+jest.mock('@/external/bot-skeleton/scratch/utils', () => ({
+    scheduleWorkspaceReveal: jest.fn(),
+    restoreDropdownSelections: jest.fn(),
+}));
+
+jest.mock('@/external/bot-skeleton/services/api/api-helpers', () => ({
+    __esModule: true,
+    default: { instance: {} },
+}));
+
+const makeBlock = (type: string, id: string, fields: Record<string, string> = {}) => ({
+    type,
+    id,
+    fields: { ...fields },
+    getFieldValue(field: string) {
+        return this.fields[field];
+    },
+    setFieldValue(value: string, field: string) {
+        this.fields[field] = value;
+    },
+    getField(field: string) {
+        return Object.hasOwn(this.fields, field) ? {
+            getValue: () => this.fields[field],
+            setValue: (value: string) => { this.fields[field] = value; },
+            updateOptions: (options: string[][], config: { default_value: string }) => {
+                const selected = options.find((option) => option[1] === config.default_value) ?? options[0];
+                if (selected) this.fields[field] = selected[1];
+            },
+        } : null;
+    },
+});
+
+const makeWorkspace = (purchaseType: string) => {
+    const blocks = [
+        makeBlock('trade_definition_market', 'market', {
+            MARKET_LIST: '',
+            SUBMARKET_LIST: '',
+            SYMBOL_LIST: '',
+        }),
+        makeBlock('trade_definition_tradetype', 'trade-type', {
+            TRADETYPECAT_LIST: '',
+            TRADETYPE_LIST: '',
+        }),
+        makeBlock('trade_definition_contracttype', 'contract-type', { TYPE_LIST: '' }),
+        makeBlock('trade_definition_tradeoptions', 'duration', { DURATIONTYPE_LIST: '' }),
+        makeBlock('apollo_purchase2', 'purchase', { PURCHASE_LIST: purchaseType }),
+        makeBlock('eob_signal', 'eob_even_signal', { SIDE: 'ODD', MODE: 'LOCKED' }),
+    ];
+    return {
+        getAllBlocks: () => blocks,
+        getBlockById: (id: string) => blocks.find(block => block.id === id),
+    };
+};
+
+describe('fast AI signal bot dropdown restoration', () => {
+    beforeEach(() => {
+        (window as any).Blockly = { Events: {} };
+        (window as any).__DBOT_LOADING_XML = true;
+        jest.clearAllMocks();
+    });
+
+    it('restores Even Odd Beast settings without waiting for API dropdown hydration', async () => {
+        const workspace = makeWorkspace('DIGITODD');
+
+        await restoreEvenOddBeastWorkspace(workspace, '1HZ30V', 'ODD', {
+            PURCHASE_LIST: ['DIGITODD'],
+        });
+
+        expect(restoreDropdownSelections).not.toHaveBeenCalled();
+        expect(workspace.getAllBlocks()[0].fields).toEqual({
+            MARKET_LIST: 'synthetic_index',
+            SUBMARKET_LIST: 'random_index',
+            SYMBOL_LIST: '1HZ30V',
+        });
+        expect(workspace.getBlockById('eob_even_signal')?.fields).toEqual({
+            SIDE: 'ODD',
+            MODE: 'LOCKED',
+        });
+        expect(workspace.getAllBlocks()[4].fields.PURCHASE_LIST).toBe('DIGITODD');
+    });
+
+    it('restores Matches King settings synchronously under the XML import guard', async () => {
+        const workspace = makeWorkspace('DIGITMATCH');
+
+        await restoreMatchesKingWorkspaceSymbol(workspace, '1HZ90V');
+
+        expect(restoreDropdownSelections).not.toHaveBeenCalled();
+        expect(workspace.getAllBlocks()[0].fields.SYMBOL_LIST).toBe('1HZ90V');
+        expect(workspace.getAllBlocks()[1].fields.TRADETYPE_LIST).toBe('matchesdiffers');
+        expect(workspace.getAllBlocks()[2].fields.TYPE_LIST).toBe('DIGITMATCH');
+    });
+});

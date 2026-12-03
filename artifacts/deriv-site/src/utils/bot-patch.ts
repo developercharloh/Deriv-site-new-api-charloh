@@ -3,10 +3,15 @@
 // the same real XML files.
 
 import {
-    restoreDropdownSelections,
     scheduleWorkspaceReveal,
 } from '@/external/bot-skeleton/scratch/utils';
+import { getContractTypeOptions } from '@/external/bot-skeleton/scratch/shared';
 import ApiHelpers from '@/external/bot-skeleton/services/api/api-helpers';
+import {
+    DURATIONS,
+    TRADE_TYPE_CATEGORIES,
+    TRADE_TYPES,
+} from '@/components/shared/utils/common-data';
 import { applyCandleCloseEntryGate } from './candle-close-entry';
 import {
     acquireBlocklyXmlImportGuard,
@@ -955,9 +960,193 @@ export function loadPatchedBotIntoWorkspace(xmlText: string, workspace: any): vo
     }
 }
 
+type BotDropdownOption = [string, string];
+
+const normalizeOptions = (options: unknown): BotDropdownOption[] =>
+    Array.isArray(options)
+        ? options.filter(option => Array.isArray(option) && option.length >= 2)
+            .map(option => [String(option[0]), String(option[1])])
+        : [];
+
+const ensureSelectedOption = (
+    options: unknown,
+    label: string,
+    value: string,
+): BotDropdownOption[] => {
+    const normalized = normalizeOptions(options);
+    if (!normalized.some(([, optionValue]) => optionValue === value)) {
+        normalized.unshift([label, value]);
+    }
+    return normalized;
+};
+
+const updateSignalDropdown = (
+    block: any,
+    fieldName: string,
+    value: string,
+    options: BotDropdownOption[],
+): void => {
+    const field = block?.getField?.(fieldName);
+    if (!field) throw new Error(`Signal bot is missing its ${fieldName} dropdown.`);
+
+    if (typeof field.updateOptions === 'function') {
+        field.updateOptions(options, {
+            default_value: value,
+            should_pretend_empty: true,
+            should_trigger_event: false,
+        });
+    } else {
+        // Headless workspace tests do not install Deriv's dropdown extension.
+        field.menuGenerator_ = options;
+        if (typeof field.setValue === 'function') field.setValue(value);
+        else block.setFieldValue?.(value, fieldName);
+    }
+
+    const restoredValue = field.getValue?.() ?? block.getFieldValue?.(fieldName);
+    if (restoredValue !== value) {
+        throw new Error(`Signal bot did not select ${value} in ${fieldName}.`);
+    }
+};
+
 /**
- * Restores and validates #21's API-backed dropdown chain after XML import so
- * the selected market and both Over/Under purchase blocks remain executable.
+ * Signal templates only use fixed synthetic-index digit contracts and tick
+ * duration. Restore their already-patched choices synchronously so Save & Run
+ * does not wait for remote dropdown hydration. The XML import guard remains
+ * active independently to protect required Blockly roots from late events.
+ */
+function restoreSignalBotDropdowns(
+    workspace: any,
+    selections: Record<string, string[]>,
+    tradeType: 'evenodd' | 'matchesdiffers' | 'overunder',
+): void {
+    const blocks = workspace?.getAllBlocks?.(false) ?? [];
+    const findBlock = (type: string) => blocks.find((block: any) => block.type === type);
+    const marketBlock = findBlock('trade_definition_market');
+    const tradeTypeBlock = findBlock('trade_definition_tradetype');
+    const contractTypeBlock = findBlock('trade_definition_contracttype');
+    const durationBlock =
+        findBlock('trade_definition_tradeoptions') ||
+        findBlock('trade_definition_multiplier') ||
+        findBlock('trade_definition_accumulator');
+    if (!marketBlock || !tradeTypeBlock || !contractTypeBlock || !durationBlock) {
+        throw new Error('Signal bot is missing required market or trade settings.');
+    }
+
+    const market = selections.MARKET_LIST?.[0] ?? 'synthetic_index';
+    const submarket = selections.SUBMARKET_LIST?.[0] ?? 'random_index';
+    const symbol = selections.SYMBOL_LIST?.[0];
+    const category = selections.TRADETYPECAT_LIST?.[0] ?? 'digits';
+    const selectedTradeType = selections.TRADETYPE_LIST?.[0] ?? tradeType;
+    const contractType = selections.TYPE_LIST?.[0] ?? 'both';
+    const durationUnit = selections.DURATIONTYPE_LIST?.[0] ?? 't';
+    if (!symbol) throw new Error('Signal bot is missing its selected volatility market.');
+
+    const activeSymbols = (ApiHelpers as any)?.instance?.active_symbols;
+    const readOptions = (read: (() => unknown) | undefined, fallback: BotDropdownOption[]) => {
+        try {
+            const options = normalizeOptions(read?.());
+            return options.length ? options : fallback;
+        } catch {
+            return fallback;
+        }
+    };
+    const symbolLabel =
+        DERIV_CONTINUOUS_VOLATILITIES.find(item => item.code === symbol)?.label ?? symbol;
+
+    updateSignalDropdown(
+        marketBlock,
+        'MARKET_LIST',
+        market,
+        ensureSelectedOption(
+            readOptions(activeSymbols?.getMarketDropdownOptions?.bind(activeSymbols), []),
+            'Derived',
+            market,
+        ),
+    );
+    updateSignalDropdown(
+        marketBlock,
+        'SUBMARKET_LIST',
+        submarket,
+        ensureSelectedOption(
+            readOptions(
+                activeSymbols?.getSubmarketDropdownOptions
+                    ? () => activeSymbols.getSubmarketDropdownOptions(market)
+                    : undefined,
+                [],
+            ),
+            'Continuous Indices',
+            submarket,
+        ),
+    );
+    updateSignalDropdown(
+        marketBlock,
+        'SYMBOL_LIST',
+        symbol,
+        ensureSelectedOption(
+            readOptions(
+                activeSymbols?.getSymbolDropdownOptions
+                    ? () => activeSymbols.getSymbolDropdownOptions(submarket)
+                    : undefined,
+                [],
+            ),
+            symbolLabel,
+            symbol,
+        ),
+    );
+    updateSignalDropdown(
+        tradeTypeBlock,
+        'TRADETYPECAT_LIST',
+        category,
+        ensureSelectedOption(TRADE_TYPE_CATEGORIES as BotDropdownOption[], 'Digits', category),
+    );
+
+    const tradeOptions =
+        (TRADE_TYPES as Record<string, BotDropdownOption[]>)[category] ?? [];
+    updateSignalDropdown(
+        tradeTypeBlock,
+        'TRADETYPE_LIST',
+        selectedTradeType,
+        ensureSelectedOption(tradeOptions, selectedTradeType, selectedTradeType),
+    );
+
+    const contractOptions = getContractTypeOptions('both', selectedTradeType) as BotDropdownOption[];
+    const completeContractOptions = contractOptions.length > 1
+        ? [['Both', 'both'] as BotDropdownOption, ...contractOptions]
+        : contractOptions;
+    updateSignalDropdown(
+        contractTypeBlock,
+        'TYPE_LIST',
+        contractType,
+        ensureSelectedOption(completeContractOptions, contractType, contractType),
+    );
+
+    const durationOptions = DURATIONS.map(duration => [duration.display, duration.unit] as BotDropdownOption);
+    updateSignalDropdown(
+        durationBlock,
+        'DURATIONTYPE_LIST',
+        durationUnit,
+        ensureSelectedOption(durationOptions, 'Ticks', durationUnit),
+    );
+
+    const purchaseOptions = getContractTypeOptions(contractType, selectedTradeType) as BotDropdownOption[];
+    const purchaseFields = blocks.filter((block: any) => block.getField?.('PURCHASE_LIST'));
+    const savedPurchaseValues = selections.PURCHASE_LIST ?? [];
+    purchaseFields.forEach((block: any, index: number) => {
+        const value = savedPurchaseValues[index] || block.getFieldValue?.('PURCHASE_LIST');
+        if (!value) return;
+        updateSignalDropdown(
+            block,
+            'PURCHASE_LIST',
+            value,
+            ensureSelectedOption(purchaseOptions, value, value),
+        );
+    });
+}
+
+/**
+ * Restores and validates #21's fixed digit-contract selections synchronously.
+ * The standard workspace loader still uses API-backed hydration; this signal
+ * path already knows every selected field and must not block Run on it.
  */
 export async function restoreOverUnderWorkspaceSymbol(
     workspace: any,
@@ -980,7 +1169,7 @@ export async function restoreOverUnderWorkspaceSymbol(
         DURATIONTYPE_LIST: ['t'],
         PURCHASE_LIST: ['DIGITOVER', 'DIGITUNDER'],
     };
-    await restoreDropdownSelections(workspace, expectedSelections, (ApiHelpers as any)?.instance);
+    restoreSignalBotDropdowns(workspace, expectedSelections, 'overunder');
 
     const getBlock = (type: string) =>
         workspace.getAllBlocks(true).find((block: any) => block.type === type);
@@ -1037,14 +1226,7 @@ export async function restoreEvenOddBeastWorkspace(
         DURATIONTYPE_LIST: ['t'],
         PURCHASE_LIST: [contractType],
     };
-    const selectionsRestored = await restoreDropdownSelections(
-        workspace,
-        expectedSelections,
-        (ApiHelpers as any)?.instance
-    );
-    if (!selectionsRestored) {
-        throw new Error('Could not load Even Odd Beast market settings. Check the connection and try again.');
-    }
+    restoreSignalBotDropdowns(workspace, expectedSelections, 'evenodd');
 
     const getBlock = (type: string) =>
         workspace.getAllBlocks(true).find((block: any) => block.type === type);
@@ -1100,7 +1282,7 @@ export async function restoreMatchesKingWorkspaceSymbol(
         TYPE_LIST: ['DIGITMATCH'],
         DURATIONTYPE_LIST: ['t'],
     };
-    await restoreDropdownSelections(workspace, expectedSelections, (ApiHelpers as any)?.instance);
+    restoreSignalBotDropdowns(workspace, expectedSelections, 'matchesdiffers');
 
     const getBlock = (type: string) =>
         workspace.getAllBlocks(true).find((block: any) => block.type === type);

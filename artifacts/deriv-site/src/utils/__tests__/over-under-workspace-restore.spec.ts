@@ -37,23 +37,30 @@ const makeBlock = (type: string, fields: Record<string, string> = {}) => ({
         this.fields[field] = value;
     },
     getField(field: string) {
-        return Object.hasOwn(this.fields, field) ? { getValue: () => this.fields[field] } : null;
+        return Object.hasOwn(this.fields, field) ? {
+            getValue: () => this.fields[field],
+            setValue: (value: string) => { this.fields[field] = value; },
+            updateOptions: (options: string[][], config: { default_value: string }) => {
+                const selected = options.find((option) => option[1] === config.default_value) ?? options[0];
+                if (selected) this.fields[field] = selected[1];
+            },
+        } : null;
     },
 });
 
 const makeWorkspace = (fieldsRestored = false) => {
     const blocks = [
-        makeBlock('trade_definition_market', fieldsRestored ? {
-            MARKET_LIST: 'synthetic_index',
-            SUBMARKET_LIST: 'random_index',
-            SYMBOL_LIST: '1HZ10V',
-        } : {}),
-        makeBlock('trade_definition_tradetype', fieldsRestored ? {
-            TRADETYPECAT_LIST: 'digits',
-            TRADETYPE_LIST: 'overunder',
-        } : {}),
-        makeBlock('trade_definition_contracttype', fieldsRestored ? { TYPE_LIST: 'both' } : {}),
-        makeBlock('trade_definition_tradeoptions', fieldsRestored ? { DURATIONTYPE_LIST: 't' } : {}),
+        makeBlock('trade_definition_market', {
+            MARKET_LIST: fieldsRestored ? 'synthetic_index' : '',
+            SUBMARKET_LIST: fieldsRestored ? 'random_index' : '',
+            SYMBOL_LIST: fieldsRestored ? '1HZ10V' : '',
+        }),
+        makeBlock('trade_definition_tradetype', {
+            TRADETYPECAT_LIST: fieldsRestored ? 'digits' : '',
+            TRADETYPE_LIST: fieldsRestored ? 'overunder' : '',
+        }),
+        makeBlock('trade_definition_contracttype', { TYPE_LIST: fieldsRestored ? 'both' : '' }),
+        makeBlock('trade_definition_tradeoptions', { DURATIONTYPE_LIST: fieldsRestored ? 't' : '' }),
         makeBlock('purchase', { PURCHASE_LIST: '' }),
         makeBlock('purchase', { PURCHASE_LIST: '' }),
     ];
@@ -66,7 +73,7 @@ describe('bot #21 dropdown restoration', () => {
         jest.clearAllMocks();
     });
 
-    it('restores and validates every dependent field before allowing #21 to be run', async () => {
+    it('restores and validates every dependent field synchronously before #21 runs', async () => {
         const workspace = makeWorkspace();
         await restoreOverUnderWorkspaceSymbol(workspace, '1HZ10V', {
             SYMBOL_LIST: ['1HZ10V'],
@@ -77,25 +84,17 @@ describe('bot #21 dropdown restoration', () => {
             PURCHASE_LIST: ['DIGITOVER', 'DIGITUNDER'],
         });
 
-        expect(restoreDropdownSelections).toHaveBeenCalledWith(
-            workspace,
-            expect.objectContaining({
-                MARKET_LIST: ['synthetic_index'],
-                SUBMARKET_LIST: ['random_index'],
-                SYMBOL_LIST: ['1HZ10V'],
-                TRADETYPECAT_LIST: ['digits'],
-                TRADETYPE_LIST: ['overunder'],
-                TYPE_LIST: ['both'],
-                DURATIONTYPE_LIST: ['t'],
-                PURCHASE_LIST: ['DIGITOVER', 'DIGITUNDER'],
-            }),
-            expect.any(Object),
-        );
+        expect(restoreDropdownSelections).not.toHaveBeenCalled();
+        expect(workspace.getAllBlocks(true)[0].fields).toMatchObject({
+            MARKET_LIST: 'synthetic_index',
+            SUBMARKET_LIST: 'random_index',
+            SYMBOL_LIST: '1HZ10V',
+        });
     });
 
     it('keeps #21 from loading when its purchase choices could not be restored', async () => {
         const workspace = makeWorkspace(true);
-        (restoreDropdownSelections as jest.Mock).mockImplementationOnce(async () => undefined);
+        workspace.getAllBlocks(true).pop();
 
         await expect(restoreOverUnderWorkspaceSymbol(workspace, '1HZ10V'))
             .rejects.toThrow('did not restore #21’s Over and Under purchase choices');

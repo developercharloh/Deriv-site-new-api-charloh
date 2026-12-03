@@ -1006,13 +1006,16 @@ const AiSignalsPage: React.FC = () => {
     const [statusChecked, setStatusChecked] = useState(false);
     const maintenanceActive = derivStatus !== null && derivStatus.indicator !== 'none';
 
-    // Warm the selected bot template while the user reviews its run settings,
-    // so clicking Run does not wait on a cold XML request.
+    // Warm all three AI-signal templates while the user scans markets. The XML
+    // is small and static; Save & Run can then start from the memory cache.
     useEffect(() => {
-        if (selectedOverUnderSignal) prefetchBotXml('over-under-secret-weapon');
-        if (selectedEvenOddSignal) prefetchBotXml('even-odd-beast');
-        if (selectedMatchesSignal) prefetchBotXml('matches-king');
+        prefetchBotXml('over-under-secret-weapon');
+        prefetchBotXml('even-odd-beast');
+        prefetchBotXml('matches-king');
+    }, []);
 
+    // Keep templates for the other general signal-run flow warm as well.
+    useEffect(() => {
         if (showRunConfig) {
             const botId =
                 tradeType === 'matches_differs'
@@ -1025,9 +1028,6 @@ const AiSignalsPage: React.FC = () => {
             prefetchBotXml(botId);
         }
     }, [
-        selectedOverUnderSignal,
-        selectedEvenOddSignal,
-        selectedMatchesSignal,
         showRunConfig,
         tradeType,
         editMatchesSide,
