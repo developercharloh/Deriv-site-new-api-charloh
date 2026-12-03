@@ -78,3 +78,4 @@
 - [Matches signal historical replay](matches-signal-replay.md) — replay historical ticks into minute candles; candle-only history cannot reproduce intraminute flatness or the two-second entry check.
 - [Deriv TradingView embed](deriv-trading-view-launch.md) — use the `/deriv` route and a full-height tab layout; the domain root can show a blank nested chart.
 - [Over/Under signal confidence](deriv-over-under-signal-confidence.md) — display recent 60-tick contract hit rate as historical context, not a guaranteed probability or an indicator-check score.
+- [TradingView Advance/Decline](deriv-advance-decline.md) — match the built-in's rolling 10-candle up/down ratio and zero-decline fallback; do not substitute ADX.

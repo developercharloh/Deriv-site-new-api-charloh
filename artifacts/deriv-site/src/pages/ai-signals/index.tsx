@@ -30,6 +30,7 @@ import {
     type EvenOddBeastSignalSelection,
 } from './even-odd-beast-signal-board';
 import { EvenOddBeastConfig, type EvenOddBeastRunSettings } from './EvenOddBeastConfig';
+import { RiseFallSignalBoard } from './rise-fall-signal-board';
 import {
     getOverUnderSignalOptions,
     OVER_UNDER_SIGNAL_BARRIERS,
@@ -1618,7 +1619,7 @@ const AiSignalsPage: React.FC = () => {
                                     : tradeType === 'even_odd'
                                         ? 'One-minute MA9 and MACD setup signals'
                                         : tradeType === 'rise_fall'
-                                            ? 'Strategy workspace'
+                                            ? 'One-minute five-indicator signal scanner'
                                         : '10-Model Consensus Scanner'}
                             </span>
                         </div>
@@ -1697,14 +1698,11 @@ const AiSignalsPage: React.FC = () => {
                         }}
                     />
                 ) : tradeType === 'rise_fall' ? (
-                    <section className='aisig-rise-fall' aria-labelledby='aisig-rise-fall-title'>
-                        <span className='aisig-rise-fall__icon' aria-hidden='true'>↕</span>
-                        <h2 id='aisig-rise-fall-title'>Rise / Fall strategies</h2>
-                        <p>This tab is ready for your strategy rules.</p>
-                        <p className='aisig-rise-fall__hint'>
-                            Share the entry conditions and settings you want, and I’ll configure them here.
-                        </p>
-                    </section>
+                    <RiseFallSignalBoard
+                        active={watchActive}
+                        onToggle={() => setWatchActive(previous => !previous)}
+                        maintenanceActive={maintenanceActive}
+                    />
                 ) : (() => {
                     const eoMode      = tradeType === 'even_odd';
                     const maxVotes    = eoMode ? 4 : 10;

@@ -144,55 +144,6 @@
     font-size: 10px;
 }
 
-.aisig-rise-fall {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin: 2px 12px 8px;
-    padding: 26px 20px 24px;
-    border: 1px dashed rgba(99, 102, 241, 0.36);
-    border-radius: 14px;
-    background:
-        radial-gradient(ellipse at 50% 0%, rgba(99, 102, 241, 0.12), transparent 65%),
-        rgba(255, 255, 255, 0.018);
-    color: #cbd5e1;
-    text-align: center;
-}
-
-.aisig-rise-fall__icon {
-    display: grid;
-    width: 38px;
-    height: 38px;
-    place-items: center;
-    border: 1px solid rgba(129, 140, 248, 0.3);
-    border-radius: 12px;
-    background: rgba(99, 102, 241, 0.11);
-    color: #a5b4fc;
-    font-size: 24px;
-    line-height: 1;
-}
-
-.aisig-rise-fall h2 {
-    margin: 14px 0 5px;
-    color: #e2e8f0;
-    font-size: 15px;
-    font-weight: 800;
-}
-
-.aisig-rise-fall p {
-    margin: 0;
-    color: #94a3b8;
-    font-size: 12px;
-    line-height: 1.5;
-}
-
-.aisig-rise-fall .aisig-rise-fall__hint {
-    max-width: 300px;
-    margin-top: 8px;
-    color: #64748b;
-    font-size: 11px;
-}
-
 // ── Back button at top of detail panel ───────────────────────────────────────
 .aisig-back-btn {
     display: inline-flex;
