@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { DERIV_VOLATILITIES } from '@/utils/deriv-volatilities';
+import { DERIV_CONTINUOUS_VOLATILITIES } from '@/utils/deriv-volatilities';
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { useApiBase } from '@/hooks/useApiBase';
 import {
@@ -47,7 +47,7 @@ interface RiseFallSignalBoardProps {
 }
 
 const makeInitialFeeds = (): Record<string, MarketFeed> => Object.fromEntries(
-    DERIV_VOLATILITIES.map(symbol => [symbol.code, {
+    DERIV_CONTINUOUS_VOLATILITIES.map(symbol => [symbol.code, {
         candles: [],
         feedStatus: 'connecting' as const,
         serverEpoch: null,
@@ -207,7 +207,7 @@ export function RiseFallSignalBoard({
                 ? 'error'
                 : connectionStatus === 'closed' ? 'reconnecting' : 'connecting';
             setFeeds(previous => Object.fromEntries(
-                DERIV_VOLATILITIES.map(symbol => [symbol.code, {
+                DERIV_CONTINUOUS_VOLATILITIES.map(symbol => [symbol.code, {
                     ...previous[symbol.code],
                     feedStatus: status,
                     serverEpoch: null,
@@ -219,7 +219,7 @@ export function RiseFallSignalBoard({
         }
 
         setFeeds(previous => Object.fromEntries(
-            DERIV_VOLATILITIES.map(symbol => [symbol.code, {
+            DERIV_CONTINUOUS_VOLATILITIES.map(symbol => [symbol.code, {
                 ...previous[symbol.code],
                 feedStatus: 'connecting' as const,
                 serverEpoch: null,
@@ -230,7 +230,7 @@ export function RiseFallSignalBoard({
 
         return subscribeToMatchesCandleFeed({
             api,
-            symbols: DERIV_VOLATILITIES,
+            symbols: DERIV_CONTINUOUS_VOLATILITIES,
             onHistory: (code, rawCandles) => {
                 const candles = rawCandles
                     .map(item => normalizeCandle(item, RISE_FALL_CANDLE_SECONDS))
@@ -274,7 +274,7 @@ export function RiseFallSignalBoard({
         return () => clearInterval(timer);
     }, [active]);
 
-    const markets = useMemo(() => DERIV_VOLATILITIES.map(symbol => {
+    const markets = useMemo(() => DERIV_CONTINUOUS_VOLATILITIES.map(symbol => {
         const feed = feeds[symbol.code];
         const feedFresh = active &&
             feed.feedStatus === 'live' &&
@@ -365,15 +365,15 @@ export function RiseFallSignalBoard({
         : !active
             ? 'Scanner paused'
             : liveCount === markets.length
-                ? `Live on all ${liveCount} volatility markets`
+                ? `Live on all ${liveCount} continuous volatility markets`
                 : liveCount > 0
-                    ? `Live on ${liveCount} of ${markets.length} volatility markets`
+                    ? `Live on ${liveCount} of ${markets.length} continuous volatility markets`
                     : connectionStatus === 'closed'
                         ? 'Reconnecting to the site Deriv connection'
                         : 'Waiting for one-minute candle updates';
 
     return (
-        <section className='rfs-board' aria-label='Rise/Fall Strategy 1 signals'>
+        <section className='rfs-board' aria-label='Rise/Fall Strategy 1 continuous volatility signals'>
             <div className='rfs-board__heading'>
                 <div>
                     <h2>Rise / Fall · Strategy 1</h2>
@@ -434,7 +434,7 @@ export function RiseFallSignalBoard({
 
                             <div className='rfs-board__locked-banner'>
                                 <span className='rfs-board__locked-icon' aria-hidden='true'>●</span>
-                                <strong>{locked.side} SIGNAL · LOCKED FOR EXECUTION</strong>
+                                <strong>{locked.side} SIGNAL · READY</strong>
                             </div>
 
                             <div className='rfs-board__lock-meta'>
@@ -464,7 +464,7 @@ export function RiseFallSignalBoard({
                                 ? 'Scanner paused. Resume to watch for a complete five-indicator setup.'
                                 : liveCount === 0
                                     ? 'Connecting to Deriv and loading one-minute candles…'
-                                    : 'No locked signals right now. All five indicator checks must pass on the same live candle.'}
+                                    : 'No READY signals right now. All five indicator checks must pass on the same live candle.'}
                     </p>
                 )}
             </div>

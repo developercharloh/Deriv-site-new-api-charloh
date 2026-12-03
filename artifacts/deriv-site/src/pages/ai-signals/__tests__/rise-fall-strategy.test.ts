@@ -5,6 +5,7 @@ import {
     shouldRetainRiseFallSignal,
 } from '../rise-fall-strategy';
 import type { Candle } from '../matches-signal-strategy';
+import { DERIV_CONTINUOUS_VOLATILITIES } from '@/utils/deriv-volatilities';
 
 const candle = (time: number, open: number, close: number): Candle => ({
     time,
@@ -15,6 +16,20 @@ const candle = (time: number, open: number, close: number): Candle => ({
 });
 
 describe('Rise/Fall Strategy 1', () => {
+    it('covers every continuous one-second volatility index and excludes standard indices', () => {
+        expect(DERIV_CONTINUOUS_VOLATILITIES.map(symbol => symbol.code)).toEqual([
+            '1HZ10V',
+            '1HZ15V',
+            '1HZ25V',
+            '1HZ30V',
+            '1HZ50V',
+            '1HZ75V',
+            '1HZ90V',
+            '1HZ100V',
+        ]);
+        expect(DERIV_CONTINUOUS_VOLATILITIES.every(symbol => symbol.tickEvery === 1)).toBe(true);
+    });
+
     it('matches TradingView Advance/Decline over the default 10-candle window', () => {
         const candles = [
             candle(0, 1, 2),
