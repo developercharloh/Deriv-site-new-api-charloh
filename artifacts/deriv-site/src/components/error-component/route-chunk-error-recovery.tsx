@@ -1,25 +1,10 @@
 import { useEffect } from 'react';
 import { useRouteError } from 'react-router-dom';
-
-export const CHUNK_RELOAD_ATTEMPT_KEY = 'deriv-chunk-reload-attempted';
-export const CHUNK_RELOAD_COOLDOWN_MS = 60_000;
-
-export const isChunkLoadError = (error: unknown): boolean => {
-    const message = error instanceof Error
-        ? `${error.name}: ${error.message}`
-        : typeof error === 'string'
-            ? error
-            : '';
-
-    return /loading (?:css )?chunk .* failed|chunkloaderror|failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module/i.test(
-        message,
-    );
-};
-
-export const canAutoReloadChunkFailure = (lastAttemptAt: string | null, now: number): boolean => {
-    const lastAttempt = lastAttemptAt === null ? Number.NaN : Number(lastAttemptAt);
-    return !Number.isFinite(lastAttempt) || now - lastAttempt >= CHUNK_RELOAD_COOLDOWN_MS;
-};
+import {
+    beginChunkLoadRecovery,
+    CHUNK_RELOAD_ATTEMPT_KEY,
+    isChunkLoadError,
+} from '@/utils/chunk-load-recovery';
 
 export default function RouteChunkErrorRecovery() {
     const error = useRouteError();
@@ -29,10 +14,7 @@ export default function RouteChunkErrorRecovery() {
         if (!chunkLoadFailed) return;
 
         try {
-            const lastAttempt = window.sessionStorage.getItem(CHUNK_RELOAD_ATTEMPT_KEY);
-            if (!canAutoReloadChunkFailure(lastAttempt, Date.now())) return;
-            window.sessionStorage.setItem(CHUNK_RELOAD_ATTEMPT_KEY, String(Date.now()));
-            window.location.reload();
+            if (beginChunkLoadRecovery(error, window.sessionStorage, Date.now())) window.location.reload();
         } catch {
             // Keep the manual refresh action available if storage is blocked.
         }
