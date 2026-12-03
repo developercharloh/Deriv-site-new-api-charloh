@@ -1,4 +1,8 @@
-import { isChunkLoadError } from '../route-chunk-error-recovery';
+import {
+    canAutoReloadChunkFailure,
+    CHUNK_RELOAD_COOLDOWN_MS,
+    isChunkLoadError,
+} from '../route-chunk-error-recovery';
 
 describe('route chunk load recovery', () => {
     it('recognizes failed async CSS chunks', () => {
@@ -15,5 +19,15 @@ describe('route chunk load recovery', () => {
     it('does not classify unrelated route errors as stale chunks', () => {
         expect(isChunkLoadError(new Error('Not found'))).toBe(false);
         expect(isChunkLoadError('Importing a module script failed')).toBe(true);
+    });
+
+    it('allows one retry after a cooldown without creating a reload loop', () => {
+        const attemptedAt = 100_000;
+        expect(canAutoReloadChunkFailure(String(attemptedAt), attemptedAt + 1)).toBe(false);
+        expect(canAutoReloadChunkFailure(
+            String(attemptedAt),
+            attemptedAt + CHUNK_RELOAD_COOLDOWN_MS,
+        )).toBe(true);
+        expect(canAutoReloadChunkFailure(null, attemptedAt)).toBe(true);
     });
 });

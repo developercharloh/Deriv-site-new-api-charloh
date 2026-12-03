@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useRouteError } from 'react-router-dom';
 
 export const CHUNK_RELOAD_ATTEMPT_KEY = 'deriv-chunk-reload-attempted';
+export const CHUNK_RELOAD_COOLDOWN_MS = 60_000;
 
 export const isChunkLoadError = (error: unknown): boolean => {
     const message = error instanceof Error
@@ -15,12 +16,9 @@ export const isChunkLoadError = (error: unknown): boolean => {
     );
 };
 
-export const clearChunkReloadAttempt = (): void => {
-    try {
-        window.sessionStorage.removeItem(CHUNK_RELOAD_ATTEMPT_KEY);
-    } catch {
-        // Storage can be unavailable in restricted browser contexts.
-    }
+export const canAutoReloadChunkFailure = (lastAttemptAt: string | null, now: number): boolean => {
+    const lastAttempt = lastAttemptAt === null ? Number.NaN : Number(lastAttemptAt);
+    return !Number.isFinite(lastAttempt) || now - lastAttempt >= CHUNK_RELOAD_COOLDOWN_MS;
 };
 
 export default function RouteChunkErrorRecovery() {
@@ -31,8 +29,9 @@ export default function RouteChunkErrorRecovery() {
         if (!chunkLoadFailed) return;
 
         try {
-            if (window.sessionStorage.getItem(CHUNK_RELOAD_ATTEMPT_KEY) === '1') return;
-            window.sessionStorage.setItem(CHUNK_RELOAD_ATTEMPT_KEY, '1');
+            const lastAttempt = window.sessionStorage.getItem(CHUNK_RELOAD_ATTEMPT_KEY);
+            if (!canAutoReloadChunkFailure(lastAttempt, Date.now())) return;
+            window.sessionStorage.setItem(CHUNK_RELOAD_ATTEMPT_KEY, String(Date.now()));
             window.location.reload();
         } catch {
             // Keep the manual refresh action available if storage is blocked.
@@ -65,7 +64,13 @@ export default function RouteChunkErrorRecovery() {
             <button
                 type='button'
                 onClick={() => {
-                    if (chunkLoadFailed) clearChunkReloadAttempt();
+                    if (chunkLoadFailed) {
+                        try {
+                            window.sessionStorage.removeItem(CHUNK_RELOAD_ATTEMPT_KEY);
+                        } catch {
+                            // The page can still be refreshed when storage is blocked.
+                        }
+                    }
                     window.location.reload();
                 }}
                 style={{
