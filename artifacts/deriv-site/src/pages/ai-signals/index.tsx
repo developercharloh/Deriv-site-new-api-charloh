@@ -101,7 +101,7 @@ const REGIME_DIV_LIMIT = 0.08;
 const SPIKE_SIGMA      = 3.0;
 const SPIKE_LOOKBACK   = 200;
 
-type TradeType = 'over_under' | 'even_odd' | 'matches_differs';
+type TradeType = 'over_under' | 'even_odd' | 'matches_differs' | 'rise_fall';
 type ScanState = 'idle' | 'scanning' | 'done' | 'no-signal';
 type StatusIndicator = 'none' | 'minor' | 'major' | 'critical';
 type TrendDir = 'rising' | 'flat' | 'falling';
@@ -1072,7 +1072,12 @@ const AiSignalsPage: React.FC = () => {
 
     // Live Market Watch loop
     useEffect(() => {
-        if (tradeType === 'matches_differs' || tradeType === 'over_under' || tradeType === 'even_odd') {
+        if (
+            tradeType === 'matches_differs' ||
+            tradeType === 'over_under' ||
+            tradeType === 'even_odd' ||
+            tradeType === 'rise_fall'
+        ) {
             if (watchCdRef.current) { clearInterval(watchCdRef.current); watchCdRef.current = null; }
             setWatchResults([]);
             setWatchSpikes(new Set());
@@ -1149,7 +1154,7 @@ const AiSignalsPage: React.FC = () => {
 
     // ── Watchdog — live tick monitor per valid signal ─────────────────────────
     useEffect(() => {
-        const validSigs = tradeType === 'matches_differs' || tradeType === 'even_odd' ? [] : watchResults.filter(r =>
+        const validSigs = tradeType === 'matches_differs' || tradeType === 'even_odd' || tradeType === 'rise_fall' ? [] : watchResults.filter(r =>
             !watchSpikes.has(r.sym.code) && !r.gapDetected &&
             r.statsChecks.isSignal && !r.recentDominance.isCold
         );
@@ -1612,6 +1617,8 @@ const AiSignalsPage: React.FC = () => {
                                         ? 'Live Match strategy alerts'
                                     : tradeType === 'even_odd'
                                         ? 'One-minute MA9 and MACD setup signals'
+                                        : tradeType === 'rise_fall'
+                                            ? 'Strategy workspace'
                                         : '10-Model Consensus Scanner'}
                             </span>
                         </div>
@@ -1639,8 +1646,15 @@ const AiSignalsPage: React.FC = () => {
                         { t: 'over_under'      as TradeType, icon: '📈', label: 'Over / Under'     },
                         { t: 'even_odd'        as TradeType, icon: '⚖️', label: 'Even / Odd'       },
                         { t: 'matches_differs' as TradeType, icon: '🎯', label: 'Matches' },
+                        { t: 'rise_fall'       as TradeType, icon: '↕️', label: 'Rise / Fall'       },
                     ]).map(({ t, icon, label }) => (
-                        <button key={t} className={`ai-panel__type-btn${tradeType === t ? ' ai-panel__type-btn--active' : ''}`} onClick={() => setTradeType(t)}>
+                        <button
+                            key={t}
+                            type='button'
+                            aria-pressed={tradeType === t}
+                            className={`ai-panel__type-btn${tradeType === t ? ' ai-panel__type-btn--active' : ''}`}
+                            onClick={() => setTradeType(t)}
+                        >
                             <span className='ai-panel__type-icon'>{icon}</span>{label}
                         </button>
                     ))}
@@ -1682,6 +1696,15 @@ const AiSignalsPage: React.FC = () => {
                             setSelectedEvenOddSignal(selection);
                         }}
                     />
+                ) : tradeType === 'rise_fall' ? (
+                    <section className='aisig-rise-fall' aria-labelledby='aisig-rise-fall-title'>
+                        <span className='aisig-rise-fall__icon' aria-hidden='true'>↕</span>
+                        <h2 id='aisig-rise-fall-title'>Rise / Fall strategies</h2>
+                        <p>This tab is ready for your strategy rules.</p>
+                        <p className='aisig-rise-fall__hint'>
+                            Share the entry conditions and settings you want, and I’ll configure them here.
+                        </p>
+                    </section>
                 ) : (() => {
                     const eoMode      = tradeType === 'even_odd';
                     const maxVotes    = eoMode ? 4 : 10;
@@ -1846,7 +1869,7 @@ const AiSignalsPage: React.FC = () => {
                 })()}
 
                 {/* Spike warning */}
-                {spikedMarkets.length > 0 && scanState !== 'scanning' && (
+                {tradeType !== 'rise_fall' && spikedMarkets.length > 0 && scanState !== 'scanning' && (
                     <div className='ai-panel__spike-banner'>
                         <span className='ai-panel__spike-icon'>⚡</span>
                         <div className='ai-panel__spike-content'>
@@ -1858,7 +1881,7 @@ const AiSignalsPage: React.FC = () => {
                 )}
 
                 {/* Progress dots */}
-                {scanState === 'scanning' && (
+                {tradeType !== 'rise_fall' && scanState === 'scanning' && (
                     <div className='ai-panel__dots'>
                         {ALL_SYMS.map((s, i) => (
                             <span key={s.code} className={`ai-panel__dot${i < progress ? ' ai-panel__dot--done' : ' ai-panel__dot--wait'}`} title={s.short} />
@@ -1867,7 +1890,7 @@ const AiSignalsPage: React.FC = () => {
                 )}
 
                 {/* No signal */}
-                {scanState === 'no-signal' && (
+                {tradeType !== 'rise_fall' && scanState === 'no-signal' && (
                     <div className='ai-panel__nosig'>
                         <div className='ai-panel__nosig-hd'><span className='ai-panel__nosig-icon'>⚠️</span><span className='ai-panel__nosig-txt'>No qualified signal found</span></div>
                         <span className='ai-panel__nosig-hint'>Unqualified candidates are hidden. Scanning continues for a setup that passes every required check.</span>
@@ -1875,7 +1898,7 @@ const AiSignalsPage: React.FC = () => {
                 )}
 
                 {/* Signal result */}
-                {scanState === 'done' && result && (
+                {tradeType !== 'rise_fall' && scanState === 'done' && result && (
                     <div className='ai-panel__result' ref={resultPanelRef}>
 
                         {/* Market header */}
@@ -2241,7 +2264,7 @@ const AiSignalsPage: React.FC = () => {
 
 
             {/* ── Sticky Save & Run bar ──────────────────────────────────────── */}
-            {tradeType !== 'over_under' && scanState === 'done' && result && !showRunConfig && (
+            {tradeType !== 'rise_fall' && tradeType !== 'over_under' && scanState === 'done' && result && !showRunConfig && (
                 <div className='aisig-sticky-bar'>
                     <button
                         className='aisig-sticky-bar__btn'
@@ -2303,7 +2326,7 @@ const AiSignalsPage: React.FC = () => {
                 />
             )}
 
-            {showRunConfig && tradeType !== 'over_under' && (
+            {showRunConfig && tradeType !== 'rise_fall' && tradeType !== 'over_under' && (
                 <div className='ai-runcfg__overlay' onClick={() => runState !== 'launching' && setShowRunConfig(false)}>
                     <div className='ai-runcfg' onClick={e => e.stopPropagation()}>
                         <div className='ai-runcfg__header'>
