@@ -3,6 +3,7 @@ import React from 'react';
 import { createBrowserRouter, createRoutesFromElements, Route, RouterProvider } from 'react-router-dom';
 import { cleanupUrl, handleOAuthCallback } from '@/external/deriv-core';
 import ChunkLoader from '@/components/loader/chunk-loader';
+import RouteChunkErrorRecovery from '@/components/error-component/route-chunk-error-recovery';
 import LocalStorageSyncWrapper from '@/components/localStorage-sync-wrapper';
 import RoutePromptDialog from '@/components/route-prompt-dialog';
 import { useAccountSwitching } from '@/hooks/useAccountSwitching';
@@ -30,6 +31,7 @@ const router = createBrowserRouter(
     createRoutesFromElements(
         <Route
             path='/'
+            errorElement={<RouteChunkErrorRecovery />}
             element={
                 <Suspense
                     fallback={<ChunkLoader message={localize('Please wait while we connect to the server...')} />}
