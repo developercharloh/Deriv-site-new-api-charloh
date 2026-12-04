@@ -298,6 +298,22 @@ registerBoolean({
 });
 
 registerBoolean({
+    type: 'rise_fall_signals_entry_gate',
+    message0: 'Rise/Fall Signals V1 %1 candle pattern is ready',
+    args0: [
+        dropdown('SIDE', [['Rise', 'RISE'], ['Fall', 'FALL']]),
+    ],
+    category: window.Blockly.Categories.Before_Purchase,
+    tooltip:
+        'Waits for three consecutive one-minute candles against the locked signal, followed by a closed candle in the signal direction. RISE uses FFFR; FALL uses RRRF.',
+    meta: 'Rise/Fall Signals V1 entry pattern',
+    generatorCode: block => [
+        `Bot.getRiseFallSignalsEntry('${block.getFieldValue('SIDE') || 'RISE'}')`,
+        generator().ORDER_FUNCTION_CALL,
+    ],
+});
+
+registerBoolean({
     type: 'rsi_cross',
     message0: 'RSI crosses %1 %2 using period %3 and %4',
     args0: [

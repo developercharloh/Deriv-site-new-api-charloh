@@ -18,6 +18,9 @@ const getTicksInterface = tradeEngine => {
         // This asynchronous signal gate must stay on the tick interface so the
         // interpreter waits for the live candle/indicator analysis.
         getEvenOddBeastSignal: (...args) => tradeEngine.getEvenOddBeastSignal(...args),
+        // This Promise<boolean> gate waits for completed one-minute bars before
+        // releasing the selected Rise/Fall purchase.
+        getRiseFallSignalsEntry: (...args) => tradeEngine.getRiseFallSignalsEntry(...args),
         // This Promise<boolean> gate must use the tick interface so the interpreter
         // wraps it as an async function before Blockly evaluates its condition.
         checkEvenOddStrikeEagleVirtualHook: (...args) =>

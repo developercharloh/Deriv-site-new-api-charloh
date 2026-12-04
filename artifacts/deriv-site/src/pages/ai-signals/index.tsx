@@ -11,6 +11,7 @@ import {
     prefetchBotXml,
     restoreMatchesKingWorkspaceSymbol,
     restoreEvenOddBeastWorkspace,
+    restoreRiseFallSignalsWorkspace,
     runOverUnderSecretWeapon,
     restoreOverUnderWorkspaceSymbol,
     type BotSignal,
@@ -30,7 +31,8 @@ import {
     type EvenOddBeastSignalSelection,
 } from './even-odd-beast-signal-board';
 import { EvenOddBeastConfig, type EvenOddBeastRunSettings } from './EvenOddBeastConfig';
-import { RiseFallSignalBoard } from './rise-fall-signal-board';
+import { RiseFallSignalsConfig, type RiseFallSignalsRunSettings } from './RiseFallSignalsConfig';
+import { RiseFallSignalBoard, type RiseFallSignalSelection } from './rise-fall-signal-board';
 import {
     getOverUnderSignalOptions,
     OVER_UNDER_SIGNAL_BARRIERS,
@@ -40,6 +42,7 @@ import '@/components/ai-signal-orb/ai-signal-orb.scss';
 import './ai-signals-page.scss';
 
 const ORB_RUN_CFG_KEY = 'orb_destroyer_cfg';
+const SIGNAL_MARKET_REQUEST_KEY = 'ai-signals-requested-market';
 interface OrbRunConfig { stake: string; takeProfit: string; stopLoss: string; martingale: string; martingaleOn: boolean; eoRecovery: boolean; }
 const DEFAULT_RUN_CFG: OrbRunConfig = { stake: '0.5', takeProfit: '10', stopLoss: '30', martingale: '1.5', martingaleOn: true, eoRecovery: false };
 type RunState = 'idle' | 'launching' | 'no-ws' | 'error';
@@ -986,9 +989,25 @@ const AiSignalsPage: React.FC = () => {
     const [selectedEvenOddSignal, setSelectedEvenOddSignal] = useState<EvenOddBeastSignalSelection | null>(null);
     const [evenOddBeastSaving, setEvenOddBeastSaving] = useState(false);
     const [evenOddBeastError, setEvenOddBeastError] = useState('');
+    const [selectedRiseFallSignal, setSelectedRiseFallSignal] = useState<RiseFallSignalSelection | null>(null);
+    const [riseFallSignalsSaving, setRiseFallSignalsSaving] = useState(false);
+    const [riseFallSignalsError, setRiseFallSignalsError] = useState('');
     const [selectedMatchesSignal, setSelectedMatchesSignal] = useState<MatchesKingSignalSelection | null>(null);
     const [matchesKingSaving, setMatchesKingSaving] = useState(false);
     const [matchesKingError, setMatchesKingError] = useState('');
+
+    useEffect(() => {
+        const applyRequestedMarket = () => {
+            try {
+                if (sessionStorage.getItem(SIGNAL_MARKET_REQUEST_KEY) !== 'rise_fall') return;
+                sessionStorage.removeItem(SIGNAL_MARKET_REQUEST_KEY);
+                setTradeType('rise_fall');
+            } catch { /* the user can always select the Rise/Fall tab manually */ }
+        };
+        window.addEventListener('ai-signals-market-request', applyRequestedMarket);
+        applyRequestedMarket();
+        return () => window.removeEventListener('ai-signals-market-request', applyRequestedMarket);
+    }, []);
 
     // Live Market Watch — starts automatically on mount
     const [watchActive,    setWatchActive]    = useState(true);
@@ -1012,6 +1031,7 @@ const AiSignalsPage: React.FC = () => {
     useEffect(() => {
         prefetchBotXml('over-under-secret-weapon');
         prefetchBotXml('even-odd-beast');
+        prefetchBotXml('rise-fall-signals-v1');
         prefetchBotXml('matches-king');
     }, []);
 
@@ -1453,6 +1473,90 @@ const AiSignalsPage: React.FC = () => {
         }
     }, [selectedEvenOddSignal, store]);
 
+    const saveRiseFallSignalToV1 = useCallback(async (settings: RiseFallSignalsRunSettings) => {
+        const selected = selectedRiseFallSignal;
+        if (!selected) return;
+        setRiseFallSignalsSaving(true);
+        setRiseFallSignalsError('');
+        try {
+            if (!store) throw new Error('DBot Builder is not ready.');
+            if (store.run_panel?.is_running) {
+                throw new Error('Stop the currently running bot before loading Rise fall Signals bot V1.');
+            }
+            for (const [label, value] of [
+                ['Stake', settings.stake],
+                ['Take Profit', settings.takeProfit],
+                ['Stop Loss', settings.stopLoss],
+            ] as const) {
+                if (!Number.isFinite(value) || value <= 0) throw new Error(`${label} must be greater than zero.`);
+            }
+            if (settings.stake < 0.35) throw new Error('Stake must be at least $0.35.');
+            if (!Number.isFinite(settings.martingale) || settings.martingale < 1) {
+                throw new Error('Martingale must be at least 1×.');
+            }
+            if (!Number.isInteger(settings.maxTrades) || settings.maxTrades < 1 || settings.maxTrades > 10000) {
+                throw new Error('Maximum trades must be a whole number from 1 to 10,000.');
+            }
+
+            const signal: BotSignal = {
+                symbol: selected.symbol.code,
+                symbolLabel: selected.symbol.label,
+                direction: selected.side,
+                entryPoint: selected.side === 'RISE' ? 'FFFR · 3 Fall then 1 Rise' : 'RRRF · 3 Rise then 1 Fall',
+                confidence: 100,
+                market: 'rise_fall',
+                maxTrades: settings.maxTrades,
+            };
+            const document = await fetchAndPatchBot(
+                'rise-fall-signals-v1',
+                signal,
+                settings.stake,
+                settings.takeProfit,
+                settings.stopLoss,
+                settings.martingale,
+            );
+            const savedDropdownSelections = captureDropdownSelections(document);
+
+            store.dashboard.setActiveTab(DBOT_TABS.BOT_BUILDER);
+            await waitForBotBuilderReady();
+            const workspace = (window as any).Blockly?.derivWorkspace;
+            if (!workspace) throw new Error('DBot Builder did not finish opening. Please try again.');
+
+            loadPatchedBotIntoWorkspace(new XMLSerializer().serializeToString(document.documentElement), workspace);
+            setWorkspaceBotTemplateIdentity(workspace, 'rise-fall-signals-v1');
+            await restoreRiseFallSignalsWorkspace(
+                workspace,
+                selected.symbol.code,
+                selected.side,
+                settings.maxTrades,
+                savedDropdownSelections,
+            );
+            store.journal.setActiveBotTemplateId('rise-fall-signals-v1');
+            store.save_modal.updateBotName('Rise fall Signals bot V1');
+            try {
+                localStorage.setItem('fb_cfg_rise-fall-signals-v1', JSON.stringify(settings));
+            } catch { /* retain this run even if browser storage is unavailable */ }
+
+            if (typeof store.run_panel?.onRunButtonClick !== 'function') {
+                throw new Error('DBot Builder could not start Rise fall Signals bot V1.');
+            }
+            const isLoggedIn = store.run_panel.core?.client?.is_logged_in;
+            await store.run_panel.onRunButtonClick();
+            if (!store.run_panel.is_running) {
+                if (isLoggedIn === false) {
+                    throw new Error('Your Deriv account is not connected to DBot. Reconnect the account, then try again.');
+                }
+                throw new Error('DBot blocked the bot from starting. Check the Builder log for missing settings.');
+            }
+            setSelectedRiseFallSignal(null);
+        } catch (error: any) {
+            store?.dashboard.setActiveTab(DBOT_TABS.AI_SIGNALS);
+            setRiseFallSignalsError(error?.message || 'Could not load Rise fall Signals bot V1.');
+        } finally {
+            setRiseFallSignalsSaving(false);
+        }
+    }, [selectedRiseFallSignal, store]);
+
     const saveMatchesSignalToKing = useCallback(async (settings: MatchesKingRunSettings) => {
         const selected = selectedMatchesSignal;
         if (!selected) return;
@@ -1699,9 +1803,13 @@ const AiSignalsPage: React.FC = () => {
                     />
                 ) : tradeType === 'rise_fall' ? (
                     <RiseFallSignalBoard
-                        active={watchActive}
+                        active={watchActive && !selectedRiseFallSignal}
                         onToggle={() => setWatchActive(previous => !previous)}
                         maintenanceActive={maintenanceActive}
+                        onSelectSignal={selection => {
+                            setRiseFallSignalsError('');
+                            setSelectedRiseFallSignal(selection);
+                        }}
                     />
                 ) : (() => {
                     const eoMode      = tradeType === 'even_odd';
@@ -2321,6 +2429,20 @@ const AiSignalsPage: React.FC = () => {
                     error={secretWeaponError}
                     onClose={() => setSelectedOverUnderSignal(null)}
                     onSave={saveOverUnderSignalToSecretWeapon}
+                />
+            )}
+
+            {selectedRiseFallSignal && (
+                <RiseFallSignalsConfig
+                    key={`${selectedRiseFallSignal.symbol.code}:${selectedRiseFallSignal.side}:${selectedRiseFallSignal.candleTime}`}
+                    selection={selectedRiseFallSignal}
+                    loading={riseFallSignalsSaving}
+                    error={riseFallSignalsError}
+                    onClose={() => {
+                        setSelectedRiseFallSignal(null);
+                        setRiseFallSignalsError('');
+                    }}
+                    onSave={saveRiseFallSignalToV1}
                 />
             )}
 

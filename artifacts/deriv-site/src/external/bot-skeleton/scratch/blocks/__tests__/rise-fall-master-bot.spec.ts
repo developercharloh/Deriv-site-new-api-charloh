@@ -6,7 +6,11 @@ import * as BlocklyJavaScriptNamespace from 'blockly/javascript';
 import DBotStore from '../../dbot-store';
 import { modifyContextMenu } from '../../utils';
 import { setWorkspaceBotTemplateIdentity } from '@/utils/bot-template-scope';
-import { configureOverUnderBotXml } from '@/utils/bot-patch';
+import {
+    configureOverUnderBotXml,
+    configureRiseFallSignalsBotXml,
+    restoreRiseFallSignalsWorkspace,
+} from '@/utils/bot-patch';
 import { centerWorkspaceRoot, revealWorkspaceFromTop } from '../../utils/workspace-reveal';
 
 jest.mock('../../utils', () => ({
@@ -977,6 +981,70 @@ describe('Blockly bot template imports', () => {
             expect(generated).not.toContain("currency           : 'undefined'");
         } finally {
             (DBotStore as any).singleton = previousStore;
+            if (previousWorkspace) {
+                window.Blockly.derivWorkspace = previousWorkspace;
+            } else {
+                delete (window.Blockly as any).derivWorkspace;
+            }
+            if (previousLoadingState === undefined) {
+                delete (window as any).__DBOT_LOADING_XML;
+            } else {
+                (window as any).__DBOT_LOADING_XML = previousLoadingState;
+            }
+            workspace.dispose();
+        }
+    });
+
+    it.each([
+        ['RISE', 'CALL'],
+        ['FALL', 'PUT'],
+    ])('imports Rise fall Signals V1 for %s and generates only its locked %s purchase', async (side, contract) => {
+        const xmlPath = path.resolve(__dirname, '../../../../../../public/bots/Even_Odd_Beast.xml');
+        const sourceXml = fs.readFileSync(xmlPath, 'utf8');
+        const configured = configureRiseFallSignalsBotXml(
+            new DOMParser().parseFromString(sourceXml, 'text/xml'),
+            side,
+            23,
+        );
+        const configuredDom = Blockly.utils.xml.textToDom(
+            new XMLSerializer().serializeToString(configured.documentElement),
+        );
+        const importDom = removeDependentFields(configuredDom);
+        const previousWorkspace = (Blockly as any).derivWorkspace;
+        const previousLoadingState = (window as any).__DBOT_LOADING_XML;
+        const workspace = new Blockly.Workspace();
+        try {
+            window.Blockly.derivWorkspace = workspace;
+            (window as any).__DBOT_LOADING_XML = true;
+            expect(() => Blockly.Xml.domToWorkspace(importDom, workspace)).not.toThrow();
+            expect(workspace.getBlockById('eob_market')).not.toBeNull();
+            await restoreRiseFallSignalsWorkspace(
+                workspace,
+                '1HZ50V',
+                side,
+                23,
+                {
+                    MARKET_LIST: ['synthetic_index'],
+                    SUBMARKET_LIST: ['random_index'],
+                    SYMBOL_LIST: ['1HZ50V'],
+                    TRADETYPECAT_LIST: ['callput'],
+                    TRADETYPE_LIST: ['callput'],
+                    TYPE_LIST: [contract],
+                    DURATIONTYPE_LIST: ['t'],
+                    PURCHASE_LIST: [contract],
+                },
+            );
+
+            javascriptGenerator.init(workspace);
+            const generated = javascriptGenerator.blockToCode(
+                workspace.getBlockById('eob_before_purchase') as any,
+            );
+            const code = Array.isArray(generated) ? generated[0] : generated;
+
+            expect(code).toContain(`Bot.getRiseFallSignalsEntry('${side}')`);
+            expect(code).toContain(`Bot.purchase('${contract}'`);
+            expect(code).not.toContain(`Bot.purchase('${contract === 'CALL' ? 'PUT' : 'CALL'}'`);
+        } finally {
             if (previousWorkspace) {
                 window.Blockly.derivWorkspace = previousWorkspace;
             } else {

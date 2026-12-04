@@ -118,6 +118,7 @@ describe('Free Bots template catalog', () => {
         expect(fs.existsSync(path.join(publicBotsPath, 'Over_Under_AI_Signals_Bot.xml'))).toBe(false);
         expect(BOT_XML_PATHS).not.toHaveProperty('over-under-ai-signals');
         expect(botIdFromSignal({ market: 'over_under', direction: 'OVER 5' })).toBe('over-under-signal');
+        expect(botIdFromSignal({ market: 'rise_fall', direction: 'RISE' })).toBe('rise-fall-signals-v1');
         expect(BOT_XML_PATHS['over-under-signal']).toBe('/bots/OverUnder_Signal_Bot.xml');
     });
 

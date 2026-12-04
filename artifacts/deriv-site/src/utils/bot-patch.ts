@@ -22,7 +22,7 @@ import {
     OVER_UNDER_INDICATOR_MODES,
     type OverUnderIndicatorMode,
 } from './over-under-indicator-strategy';
-import { DERIV_CONTINUOUS_VOLATILITIES } from './deriv-volatilities';
+import { DERIV_CONTINUOUS_VOLATILITIES, DERIV_VOLATILITIES } from './deriv-volatilities';
 
 export interface BotSignal {
     symbol:           string;
@@ -30,7 +30,7 @@ export interface BotSignal {
     direction:        string;   // e.g. "MATCHES 4", "DIFFERS 9", "EVEN", "ODD"
     entryPoint:       string;   // e.g. "Digit 4", "Digit 0"
     confidence:       number;
-    market:           string;   // 'matches_differs' | 'even_odd' | 'over_under'
+    market:           string;   // 'matches_differs' | 'even_odd' | 'over_under' | 'rise_fall'
     savedAt?:         number;
     expiresAt?:       number;
     recoveryBarrier?:      number;   // Over/Under: AI-picked fallback barrier after a loss
@@ -82,6 +82,9 @@ export const BOT_XML_PATHS: Record<string, string> = {
     'over-destroyer':           '/bots/Over_Destroyer_Bot.xml',
     'under-destroyer':          '/bots/Under_Destroyer_Bot.xml',
     'even-odd-beast':           '/bots/Even_Odd_Beast.xml',
+    // Reuse the established risk-control skeleton, then convert its entry and
+    // contract blocks in configureRiseFallSignalsBotXml before importing it.
+    'rise-fall-signals-v1':     '/bots/Even_Odd_Beast.xml',
 };
 
 // Resolve which Destroyer bot to use from an OVER/UNDER direction string
@@ -94,6 +97,7 @@ export function destroyerBotIdFromDirection(direction: string): string {
 export function botIdFromSignal(signal: Pick<BotSignal, 'market' | 'direction'>): string {
     // Route Over/Under signals through the remaining public signal template.
     if (signal.market === 'over_under')      return 'over-under-signal';
+    if (signal.market === 'rise_fall')       return 'rise-fall-signals-v1';
     if (signal.market === 'matches_differs') {
         return signal.direction.toUpperCase().startsWith('DIFFERS')
             ? 'differ-v2'
@@ -397,6 +401,79 @@ export function configureEvenOddBeastBotXml(doc: Document, side: string, maxTrad
     return doc;
 }
 
+export function configureRiseFallSignalsBotXml(doc: Document, side: string, maxTrades = 50): Document {
+    const selectedSide = String(side ?? '').trim().toUpperCase();
+    if (selectedSide !== 'RISE' && selectedSide !== 'FALL') {
+        throw new Error('Rise fall Signals bot V1 needs a RISE or FALL signal.');
+    }
+    if (!Number.isInteger(maxTrades) || maxTrades < 1 || maxTrades > 10000) {
+        throw new Error('Maximum trades must be a whole number from 1 to 10,000.');
+    }
+
+    const contract = selectedSide === 'RISE' ? 'CALL' : 'PUT';
+    const blocks = Array.from(doc.getElementsByTagName('block'));
+    const blockById = (id: string): Element => {
+        const block = blocks.find(candidate => candidate.getAttribute('id') === id);
+        if (!block) throw new Error(`Rise fall Signals bot V1 base XML is missing the ${id} block.`);
+        return block;
+    };
+    const setField = (blockId: string, fieldName: string, value: string) => {
+        const block = blockById(blockId);
+        const field = Array.from(block.getElementsByTagName('field'))
+            .find(candidate => candidate.getAttribute('name') === fieldName);
+        if (!field) throw new Error(`Rise fall Signals bot V1 base XML is missing ${fieldName} on ${blockId}.`);
+        field.textContent = value;
+    };
+
+    const marketBlock = blockById('eob_market');
+    for (const child of Array.from(marketBlock.children)) {
+        if (
+            child.localName === 'field' &&
+            !['MARKET_LIST', 'SUBMARKET_LIST', 'SYMBOL_LIST'].includes(child.getAttribute('name') ?? '')
+        ) {
+            marketBlock.removeChild(child);
+        }
+    }
+    setField('eob_trade_type', 'TRADETYPECAT_LIST', 'callput');
+    setField('eob_trade_type', 'TRADETYPE_LIST', 'callput');
+    setField('eob_contract_type', 'TYPE_LIST', contract);
+    setField('eob_candle_interval', 'CANDLEINTERVAL_LIST', '60');
+    setField('eob_even_signal', 'SIDE', selectedSide);
+    setField('eob_purchase_even', 'PURCHASE_LIST', contract);
+    setField('eob_max_trades_value', 'NUM', String(maxTrades));
+    blockById('eob_purchase_even').setAttribute('type', 'purchase');
+
+    const gate = blockById('eob_even_signal');
+    gate.setAttribute('type', 'rise_fall_signals_entry_gate');
+    for (const child of Array.from(gate.children)) {
+        if (child.localName === 'field' && child.getAttribute('name') !== 'SIDE') {
+            gate.removeChild(child);
+        }
+    }
+
+    const selectionBlock = blockById('eob_select_even_or_odd');
+    for (const child of Array.from(selectionBlock.children)) {
+        if (
+            (child.localName === 'value' || child.localName === 'statement') &&
+            ['IF1', 'DO1'].includes(child.getAttribute('name') ?? '')
+        ) {
+            selectionBlock.removeChild(child);
+        }
+    }
+    const mutation = Array.from(selectionBlock.children)
+        .find(child => child.localName === 'mutation');
+    if (!mutation) throw new Error('Rise fall Signals bot V1 base XML is missing its entry-gate setup.');
+    mutation.removeAttribute('else');
+    mutation.setAttribute('elseif', '0');
+
+    for (const field of Array.from(doc.getElementsByTagName('field'))) {
+        if (field.getAttribute('name') === 'TEXT') {
+            field.textContent = (field.textContent ?? '').replace(/Even Odd Beast/g, 'Rise fall Signals bot V1');
+        }
+    }
+    return doc;
+}
+
 export function configureMatchesKingBotXml(doc: Document, settings: MatchesKingBotSettings): Document {
     if (
         !Array.isArray(settings.digits) ||
@@ -688,6 +765,15 @@ export function getBotPatches(
             ];
         }
 
+        case 'rise-fall-signals-v1': {
+            return [
+                { blockId: 'eob_set_stake', numValue: stake },
+                { blockId: 'eob_set_martingale', numValue: martingale },
+                { blockId: 'eob_set_take_profit', numValue: takeProfit },
+                { blockId: 'eob_set_stop_loss', numValue: stopLoss },
+            ];
+        }
+
         case 'over-under-signal':
         case 'over-under-secret-weapon': {
             const dirText  = signal.direction.split(' ')[0].toUpperCase();
@@ -884,6 +970,15 @@ export async function fetchAndPatchBot(
             throw new Error('Even Odd Beast signals are limited to Continuous Volatility Indices.');
         }
         doc = configureEvenOddBeastBotXml(doc, side, signal.maxTrades ?? 50);
+    } else if (botId === 'rise-fall-signals-v1') {
+        const side = signal.direction.trim().toUpperCase();
+        if (signal.market !== 'rise_fall' || (side !== 'RISE' && side !== 'FALL')) {
+            throw new Error('Rise fall Signals bot V1 requires a Rise/Fall READY signal.');
+        }
+        if (!DERIV_VOLATILITIES.some(symbol => symbol.code === signal.symbol)) {
+            throw new Error('Rise fall Signals bot V1 requires a supported volatility market.');
+        }
+        doc = configureRiseFallSignalsBotXml(doc, side, signal.maxTrades ?? 50);
     } else if (botId === 'matches-king') {
         if (signal.market !== 'matches_differs') {
             throw new Error('Matches King requires a Matches signal.');
@@ -1017,7 +1112,7 @@ const updateSignalDropdown = (
 function restoreSignalBotDropdowns(
     workspace: any,
     selections: Record<string, string[]>,
-    tradeType: 'evenodd' | 'matchesdiffers' | 'overunder',
+    tradeType: 'evenodd' | 'matchesdiffers' | 'overunder' | 'callput',
 ): void {
     const blocks = workspace?.getAllBlocks?.(false) ?? [];
     const findBlock = (type: string) => blocks.find((block: any) => block.type === type);
@@ -1028,8 +1123,16 @@ function restoreSignalBotDropdowns(
         findBlock('trade_definition_tradeoptions') ||
         findBlock('trade_definition_multiplier') ||
         findBlock('trade_definition_accumulator');
-    if (!marketBlock || !tradeTypeBlock || !contractTypeBlock || !durationBlock) {
-        throw new Error('Signal bot is missing required market or trade settings.');
+    const missingDefinitions = [
+        ['trade_definition_market', marketBlock],
+        ['trade_definition_tradetype', tradeTypeBlock],
+        ['trade_definition_contracttype', contractTypeBlock],
+        ['trade_definition_tradeoptions', durationBlock],
+    ]
+        .filter(([, block]) => !block)
+        .map(([type]) => type);
+    if (missingDefinitions.length) {
+        throw new Error(`Signal bot is missing required setting block(s): ${missingDefinitions.join(', ')}.`);
     }
 
     const market = selections.MARKET_LIST?.[0] ?? 'synthetic_index';
@@ -1051,7 +1154,7 @@ function restoreSignalBotDropdowns(
         }
     };
     const symbolLabel =
-        DERIV_CONTINUOUS_VOLATILITIES.find(item => item.code === symbol)?.label ?? symbol;
+        DERIV_VOLATILITIES.find(item => item.code === symbol)?.label ?? symbol;
 
     updateSignalDropdown(
         marketBlock,
@@ -1101,7 +1204,7 @@ function restoreSignalBotDropdowns(
     );
 
     const tradeOptions =
-        (TRADE_TYPES as Record<string, BotDropdownOption[]>)[category] ?? [];
+        (TRADE_TYPES as unknown as Record<string, BotDropdownOption[]>)[category] ?? [];
     updateSignalDropdown(
         tradeTypeBlock,
         'TRADETYPE_LIST',
@@ -1257,6 +1360,74 @@ export async function restoreEvenOddBeastWorkspace(
         .map((block: any) => block.getFieldValue('PURCHASE_LIST'));
     if (purchaseTypes.length !== 1 || purchaseTypes[0] !== contractType) {
         throw new Error('DBot did not keep the selected Even/Odd purchase type. Keep the bot stopped and retry.');
+    }
+}
+
+export async function restoreRiseFallSignalsWorkspace(
+    workspace: any,
+    symbol: string,
+    side: string,
+    maxTrades: number,
+    savedSelections?: Record<string, string[]>,
+): Promise<void> {
+    const selectedSide = String(side ?? '').trim().toUpperCase();
+    if (
+        !workspace ||
+        !DERIV_VOLATILITIES.some(volatility => volatility.code === symbol) ||
+        (selectedSide !== 'RISE' && selectedSide !== 'FALL') ||
+        !Number.isInteger(maxTrades) ||
+        maxTrades < 1 ||
+        maxTrades > 10000
+    ) {
+        throw new Error('Rise fall Signals bot V1 needs a supported market, signal side, and trade limit.');
+    }
+
+    const contract = selectedSide === 'RISE' ? 'CALL' : 'PUT';
+    const expectedSelections = {
+        ...savedSelections,
+        MARKET_LIST: ['synthetic_index'],
+        SUBMARKET_LIST: ['random_index'],
+        SYMBOL_LIST: [symbol],
+        TRADETYPECAT_LIST: ['callput'],
+        TRADETYPE_LIST: ['callput'],
+        TYPE_LIST: [contract],
+        DURATIONTYPE_LIST: ['t'],
+        PURCHASE_LIST: [contract],
+    };
+    restoreSignalBotDropdowns(workspace, expectedSelections, 'callput');
+
+    const getBlock = (type: string) =>
+        workspace.getAllBlocks(true).find((block: any) => block.type === type);
+    const requiredFields: Array<[string, string, string]> = [
+        ['trade_definition_market', 'MARKET_LIST', 'synthetic_index'],
+        ['trade_definition_market', 'SUBMARKET_LIST', 'random_index'],
+        ['trade_definition_market', 'SYMBOL_LIST', symbol],
+        ['trade_definition_tradetype', 'TRADETYPECAT_LIST', 'callput'],
+        ['trade_definition_tradetype', 'TRADETYPE_LIST', 'callput'],
+        ['trade_definition_contracttype', 'TYPE_LIST', contract],
+        ['trade_definition_tradeoptions', 'DURATIONTYPE_LIST', 't'],
+    ];
+    for (const [blockType, fieldName, expected] of requiredFields) {
+        if (getBlock(blockType)?.getFieldValue(fieldName) !== expected) {
+            throw new Error(`DBot did not restore Rise/Fall Signals V1's ${fieldName}. Keep the bot stopped and retry.`);
+        }
+    }
+
+    const gate = workspace.getBlockById?.('eob_even_signal');
+    if (
+        gate?.type !== 'rise_fall_signals_entry_gate' ||
+        gate.getFieldValue('SIDE') !== selectedSide
+    ) {
+        throw new Error('DBot did not keep the selected Rise/Fall entry gate. Keep the bot stopped and retry.');
+    }
+    if (Number(workspace.getBlockById?.('eob_max_trades_value')?.getFieldValue('NUM')) !== maxTrades) {
+        throw new Error('DBot did not keep the configured maximum trades. Keep the bot stopped and retry.');
+    }
+    const purchases = workspace.getAllBlocks(true)
+        .filter((block: any) => block.type === 'purchase')
+        .map((block: any) => block.getFieldValue('PURCHASE_LIST'));
+    if (purchases.length !== 1 || purchases[0] !== contract) {
+        throw new Error('DBot did not keep the selected Rise/Fall purchase type. Keep the bot stopped and retry.');
     }
 }
 

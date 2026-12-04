@@ -52,6 +52,17 @@ const openBotBuilderTab = (dashboard: { setActiveTab: (tab: number) => void }) =
     dashboard.setActiveTab(DBOT_TABS.BOT_BUILDER);
 };
 
+const openAiSignalsTab = (dashboard: { setActiveTab: (tab: number) => void }) => {
+    try {
+        sessionStorage.setItem('ai-signals-requested-market', 'rise_fall');
+    } catch { /* the page can still be opened manually */ }
+    window.dispatchEvent(new CustomEvent('ai-signals-market-request'));
+    const nextUrl = new URL(window.location.href);
+    nextUrl.hash = 'ai_signals';
+    window.history.replaceState(window.history.state, '', nextUrl.toString());
+    dashboard.setActiveTab(DBOT_TABS.AI_SIGNALS);
+};
+
 // ─── Signal helpers ───────────────────────────────────────────────────────────
 
 function readSignal(key: string): LiveSignal | null {
@@ -130,6 +141,26 @@ const BOTS: BotConfig[] = [
         ],
         xmlPath: '/bots/Rise_Fall_Master_Bot.xml',
         gradient: 'linear-gradient(135deg, #0a2a0a 0%, #1a5c1a 40%, #10b981 70%, #f59e0b 100%)',
+    },
+    {
+        id: 'rise-fall-signals-v1',
+        section: 'premium',
+        name: 'Rise fall Signals bot V1',
+        emoji: '📈📉',
+        description:
+            'Choose a READY Rise/Fall signal from AI Signals. The bot locks that direction and volatility market, then waits for four completed one-minute candles: FFFR for Rise or RRRF for Fall. It uses DBot’s normal account, Take Profit, Stop Loss, Maximum Trades, and Martingale controls.',
+        market: 'Locked to the selected READY signal',
+        strategy: 'Rise / Fall · FFFR or RRRF · Closed 1-minute candles',
+        params: [
+            { label: 'Entry Rule', value: 'Rise: FFFR · Fall: RRRF' },
+            { label: 'Signal source', value: 'READY Rise/Fall card in AI Signals' },
+            { label: 'Market and direction', value: 'Locked from the selected signal' },
+            { label: 'Stake / TP / SL', value: 'Set before each run' },
+            { label: 'Maximum Trades', value: 'Set before each run' },
+            { label: 'Martingale', value: 'Set before each run · resets after a win' },
+            { label: 'Contract duration', value: '1 Tick' },
+        ],
+        gradient: 'linear-gradient(135deg, #09271f 0%, #075e49 48%, #22c55e 100%)',
     },
     {
         id: 'over-under-secret-weapon',
@@ -581,6 +612,7 @@ const CARD_ART: Record<string, string> = {
     'matches-king': '/assets/free-bots/super-bot.jpg',
     'binary-matrix-ai': '/assets/free-bots/mega-mind.jpg',
     'rise-fall-master': '/assets/free-bots/hitnrun.jpg',
+    'rise-fall-signals-v1': '/assets/free-bots/hitnrun.jpg',
     'matches-signal': '/assets/free-bots/super-bot.jpg',
     'differ-v2': '/assets/free-bots/mentorship.jpg',
     'even-odd-scanner': '/assets/free-bots/odd-autobot.jpg',
@@ -604,6 +636,7 @@ const CARD_CATEGORY: Record<string, string> = {
     'edging-pro-engine': 'PAIRED DIGITS',
     'binary-matrix-ai': 'EVEN / ODD · OVER / UNDER',
     'rise-fall-master': 'RISE / FALL',
+    'rise-fall-signals-v1': 'RISE / FALL · LIVE SIGNAL',
     'matches-signal': 'MATCHES',
     'differ-v2': 'DIFFERS',
     'even-odd-scanner': 'EVEN / ODD',
@@ -626,6 +659,7 @@ const CARD_ACCENT: Record<string, string> = {
     'edging-pro-engine': '#32c7a5',
     'binary-matrix-ai': '#178da8',
     'rise-fall-master': '#0d9959',
+    'rise-fall-signals-v1': '#0d9959',
     'matches-signal': '#7027d0',
     'differ-v2': '#1e6bd0',
     'even-odd-scanner': '#bd8300',
@@ -1101,6 +1135,7 @@ const BotCard: React.FC<{
 
     const signal = useSignal(bot.signalKey);
     const isSecretWeaponBot = bot.id === 'over-under-secret-weapon';
+    const isRiseFallSignalsBot = bot.id === 'rise-fall-signals-v1';
     const signalCanRun = Boolean(signal);
 
     const loadBot = async (overUnderSettings?: OverUnderBotSettings): Promise<boolean> => {
@@ -1304,7 +1339,7 @@ const BotCard: React.FC<{
 
     return (
         <>
-            <div className='free-bots__card'>
+            <div className='free-bots__card' data-testid={`card-bot-${bot.id}`}>
                 <div
                     className='free-bots__card-art'
                     style={{
@@ -1336,7 +1371,14 @@ const BotCard: React.FC<{
                     <div className='free-bots__card-actions'>
                         <button
                             className={`free-bots__card-btn free-bots__card-btn--load ${status === 'loading' ? 'free-bots__card-btn--busy' : ''}`}
-                            onClick={() => { void loadBot(); }}
+                            data-testid={`button-load-bot-${bot.id}`}
+                            onClick={() => {
+                                if (isRiseFallSignalsBot && store) {
+                                    openAiSignalsTab(store.dashboard);
+                                    return;
+                                }
+                                void loadBot();
+                            }}
                             disabled={status === 'loading'}
                         >
                             <span aria-hidden='true'>⇩</span>
@@ -1344,7 +1386,9 @@ const BotCard: React.FC<{
                                 ? 'Loading…'
                                 : status === 'loaded'
                                     ? 'Loaded in Builder'
-                                    : isSecretWeaponBot ? 'Configure & Load' : 'Load bot'}
+                                    : isRiseFallSignalsBot
+                                        ? 'Find READY signal'
+                                        : isSecretWeaponBot ? 'Configure & Load' : 'Load bot'}
                         </button>
 
                         {!isSecretWeaponBot && signal && signalCanRun && (

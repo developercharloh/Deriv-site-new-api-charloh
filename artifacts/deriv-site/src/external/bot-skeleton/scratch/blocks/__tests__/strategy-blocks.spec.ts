@@ -17,6 +17,7 @@ const blockDefinitions = {
     macd_cross: 'Bot.isMacdCross',
     over_under_indicator_signal: 'Bot.getOverUnderIndicatorSignal',
     even_odd_beast_signal: 'Bot.getEvenOddBeastSignal',
+    rise_fall_signals_entry_gate: 'Bot.getRiseFallSignalsEntry',
     rsi_cross: 'Bot.isRsiCross',
     bollinger_squeeze: 'Bot.isBollingerSqueeze',
     indicator_ready: 'Bot.isIndicatorReady',
@@ -140,6 +141,21 @@ describe('custom strategy Blockly blocks', () => {
         const code = Array.isArray(generated) ? generated[0] : generated;
 
         expect(code).toContain("Bot.getEvenOddBeastSignal('ODD', 'LOCKED')");
+        workspace.dispose();
+    });
+
+    it('generates the locked Rise/Fall candle-pattern gate for either direction', () => {
+        const workspace = new Blockly.Workspace();
+        javascriptGenerator.init(workspace);
+
+        for (const side of ['RISE', 'FALL']) {
+            const block = workspace.newBlock('rise_fall_signals_entry_gate');
+            block.setFieldValue(side, 'SIDE');
+            const generated = javascriptGenerator.blockToCode(block);
+            const code = Array.isArray(generated) ? generated[0] : generated;
+            expect(code).toContain(`Bot.getRiseFallSignalsEntry('${side}')`);
+        }
+
         workspace.dispose();
     });
 

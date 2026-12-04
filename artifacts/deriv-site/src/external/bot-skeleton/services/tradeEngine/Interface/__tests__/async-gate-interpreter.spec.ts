@@ -104,6 +104,38 @@ const runEvenOddBeastGate = async (gateResult: boolean) => {
     expect(purchase).toHaveBeenCalledTimes(gateResult ? 1 : 0);
 };
 
+const runRiseFallSignalsGate = async (gateResult: boolean) => {
+    const checkGate = jest.fn().mockResolvedValue(gateResult);
+    const purchase = jest.fn().mockResolvedValue(true);
+    const tradeEngine = {
+        getRiseFallSignalsEntry: checkGate,
+        purchase,
+    };
+    const botInterface = {
+        ...getBotInterface(tradeEngine as any),
+        getTicksInterface: getTicksInterface(tradeEngine as any),
+        alert: jest.fn(),
+        prompt: jest.fn(),
+        sleep: jest.fn().mockResolvedValue(undefined),
+        console: { log: jest.fn() },
+    };
+
+    (Interface as jest.Mock).mockReturnValue({
+        tradeEngine: {},
+        getInterface: () => botInterface,
+    });
+
+    const interpreter = Interpreter();
+    await interpreter.run(`
+        if (Bot.getRiseFallSignalsEntry("RISE")) {
+            Bot.purchase("CALL");
+        }
+    `);
+
+    expect(checkGate).toHaveBeenCalledWith('RISE');
+    expect(purchase).toHaveBeenCalledTimes(gateResult ? 1 : 0);
+};
+
 describe('Even Odd Strike Eagle async virtual gate', () => {
     beforeEach(() => {
         jest.clearAllMocks();
@@ -143,5 +175,19 @@ describe('Even Odd Beast async signal gate', () => {
 
     it('purchases only after the Even Odd Beast signal resolves ready', async () => {
         await runEvenOddBeastGate(true);
+    });
+});
+
+describe('Rise/Fall Signals async entry gate', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+    });
+
+    it('does not purchase until the closed-candle pattern resolves ready', async () => {
+        await runRiseFallSignalsGate(false);
+    });
+
+    it('purchases only after the entry gate resolves ready', async () => {
+        await runRiseFallSignalsGate(true);
     });
 });

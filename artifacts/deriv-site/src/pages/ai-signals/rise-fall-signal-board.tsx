@@ -44,6 +44,13 @@ interface RiseFallSignalBoardProps {
     active: boolean;
     onToggle: () => void;
     maintenanceActive: boolean;
+    onSelectSignal?: (selection: RiseFallSignalSelection) => void;
+}
+
+export interface RiseFallSignalSelection {
+    symbol: typeof DERIV_VOLATILITIES[number];
+    side: RiseFallSide;
+    candleTime: number;
 }
 
 const makeInitialFeeds = (): Record<string, MarketFeed> => Object.fromEntries(
@@ -194,6 +201,7 @@ export function RiseFallSignalBoard({
     active,
     onToggle,
     maintenanceActive,
+    onSelectSignal,
 }: RiseFallSignalBoardProps) {
     const [feeds, setFeeds] = useState<Record<string, MarketFeed>>(makeInitialFeeds);
     const [lockedSignals, setLockedSignals] = useState<Record<string, RiseFallLockedSignal>>({});
@@ -387,6 +395,7 @@ export function RiseFallSignalBoard({
                     <button
                         type='button'
                         className={`rfs-board__toggle${active ? ' rfs-board__toggle--active' : ''}`}
+                        data-testid='button-toggle-rise-fall-scan'
                         onClick={onToggle}
                         disabled={maintenanceActive}
                     >
@@ -406,7 +415,8 @@ export function RiseFallSignalBoard({
                 Advance/Decline above 2, and MACD histogram positive and increasing. Fall uses the inverse
                 direction checks, Advance/Decline below 2, and a negative, decreasing MACD histogram.
                 A qualifying signal locks to its market and candle until that one-minute candle closes. It is not
-                traded automatically.
+                traded automatically. Choose “Load signal” on a READY card to set the market and direction for
+                Rise fall Signals bot V1.
             </div>
 
             <div className='rfs-board__grid'>
@@ -419,7 +429,11 @@ export function RiseFallSignalBoard({
                     });
                     const checks = getLockedChecks(locked.analysis, locked.side);
                     return (
-                        <article key={`${symbol.code}:${locked.candleTime}`} className={`rfs-board__signal rfs-board__signal--${locked.side.toLowerCase()}`}>
+                        <article
+                            key={`${symbol.code}:${locked.candleTime}`}
+                            className={`rfs-board__signal rfs-board__signal--${locked.side.toLowerCase()}`}
+                            data-testid={`card-rise-fall-signal-${symbol.code}`}
+                        >
                             <div className='rfs-board__market-header'>
                                 <div>
                                     <strong>{symbol.short}</strong>
@@ -434,7 +448,9 @@ export function RiseFallSignalBoard({
 
                             <div className='rfs-board__locked-banner'>
                                 <span className='rfs-board__locked-icon' aria-hidden='true'>●</span>
-                                <strong>{locked.side} SIGNAL · READY</strong>
+                                <strong data-testid={`status-rise-fall-signal-${symbol.code}`}>
+                                    {locked.side} SIGNAL · READY
+                                </strong>
                             </div>
 
                             <div className='rfs-board__lock-meta'>
@@ -451,6 +467,21 @@ export function RiseFallSignalBoard({
                                     </div>
                                 ))}
                             </div>
+
+                            {onSelectSignal && (
+                                <button
+                                    type='button'
+                                    className='rfs-board__load-signal'
+                                    data-testid={`button-load-rise-fall-signal-${symbol.code}`}
+                                    onClick={() => onSelectSignal({
+                                        symbol,
+                                        side: locked.side,
+                                        candleTime: locked.candleTime,
+                                    })}
+                                >
+                                    Load signal
+                                </button>
+                            )}
 
                             {feed.error && <p className='rfs-board__error'>{feed.error}</p>}
                         </article>

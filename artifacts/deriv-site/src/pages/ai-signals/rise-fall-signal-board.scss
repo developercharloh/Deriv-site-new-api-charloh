@@ -318,6 +318,29 @@
     white-space: nowrap;
 }
 
+.rfs-board__load-signal {
+    min-height: 34px;
+    padding: 7px 12px;
+    border: 1px solid rgba(16, 185, 129, 0.42);
+    border-radius: 8px;
+    background: linear-gradient(110deg, rgba(5, 150, 105, 0.22), rgba(16, 185, 129, 0.12));
+    color: #a7f3d0;
+    font-size: 10px;
+    font-weight: 850;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+
+    &:hover {
+        border-color: rgba(16, 185, 129, 0.72);
+        background: rgba(16, 185, 129, 0.2);
+    }
+
+    &:focus-visible {
+        outline: 3px solid #a8c5e8;
+        outline-offset: 2px;
+    }
+}
+
 .rfs-board__error {
     margin: 0;
     color: #fda4af;
