@@ -61,6 +61,33 @@ describe('Even Odd Beast handoff settings', () => {
         expect(screen.getByRole('button', { name: 'Save and Run Even Odd Strategy 2' })).toBeInTheDocument();
     });
 
+    it('shows Bot #11 and the yellow entry digit for Strategy 3', () => {
+        render(
+            <EvenOddBeastConfig
+                selection={{
+                    strategy: '3',
+                    symbol: DERIV_CONTINUOUS_VOLATILITIES[0],
+                    side: 'ODD',
+                    entryDigit: 3,
+                    analysis: {
+                        isQualified: true,
+                        secondLeast: { digit: 3, count: 10, percentage: 1 },
+                    } as any,
+                }}
+                loading={false}
+                error=''
+                onClose={jest.fn()}
+                onSave={jest.fn()}
+            />,
+        );
+
+        expect(screen.getByText('Configure Even / Odd Entry Scanner')).toBeInTheDocument();
+        expect(screen.getByText(/yellow second-least digit \(3\)/)).toBeInTheDocument();
+        expect(screen.getByText(/stays locked until you stop/)).toBeInTheDocument();
+        expect(screen.queryByLabelText('Maximum trades')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Save and Run Even / Odd Entry Scanner' })).toBeInTheDocument();
+    });
+
     it('rejects non-positive settings before starting the bot', () => {
         const onSave = jest.fn();
         render(

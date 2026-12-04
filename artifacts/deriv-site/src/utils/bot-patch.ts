@@ -971,6 +971,18 @@ export async function fetchAndPatchBot(
         });
     } else if (botId === 'over-destroyer' || botId === 'under-destroyer') {
         applyCandleCloseEntryGate(doc);
+    } else if (botId === 'even-odd-scanner') {
+        const side = String(signal.direction ?? '').trim().toUpperCase();
+        const entryPoint = String(signal.entryPoint ?? '').trim().match(/^(?:DIGIT\s*)?([0-9])$/i);
+        if (signal.market !== 'even_odd' || (side !== 'EVEN' && side !== 'ODD')) {
+            throw new Error('Bot #11 requires an Even/Odd signal.');
+        }
+        if (!DERIV_CONTINUOUS_VOLATILITIES.some(symbol => symbol.code === signal.symbol)) {
+            throw new Error('Bot #11 is limited to Continuous Volatility Indices.');
+        }
+        if (!entryPoint) {
+            throw new Error('Bot #11 requires a single-digit entry point from 0 to 9.');
+        }
     } else if (botId === 'even-odd-beast') {
         const side = signal.direction.trim().toUpperCase();
         if (signal.market !== 'even_odd' || (side !== 'EVEN' && side !== 'ODD')) {
@@ -1376,6 +1388,50 @@ export async function restoreEvenOddBeastWorkspace(
         .map((block: any) => block.getFieldValue('PURCHASE_LIST'));
     if (purchaseTypes.length !== 1 || purchaseTypes[0] !== contractType) {
         throw new Error('DBot did not keep the selected Even/Odd purchase type. Keep the bot stopped and retry.');
+    }
+}
+
+export async function restoreEvenOddEntryScannerWorkspace(
+    workspace: any,
+    symbol: string,
+    side: string,
+    savedSelections?: Record<string, string[]>,
+): Promise<void> {
+    const selectedSide = String(side ?? '').trim().toUpperCase();
+    if (
+        !workspace ||
+        !DERIV_CONTINUOUS_VOLATILITIES.some(volatility => volatility.code === symbol) ||
+        (selectedSide !== 'EVEN' && selectedSide !== 'ODD')
+    ) {
+        throw new Error('Bot #11 needs a Continuous Volatility market and an EVEN or ODD signal.');
+    }
+
+    const contractType = selectedSide === 'EVEN' ? 'DIGITEVEN' : 'DIGITODD';
+    restoreSignalBotDropdowns(workspace, {
+        ...savedSelections,
+        MARKET_LIST: ['synthetic_index'],
+        SUBMARKET_LIST: ['random_index'],
+        SYMBOL_LIST: [symbol],
+        TRADETYPECAT_LIST: ['digits'],
+        TRADETYPE_LIST: ['evenodd'],
+        TYPE_LIST: ['both'],
+        PURCHASE_LIST: [contractType],
+    }, 'evenodd');
+
+    const blocks = workspace.getAllBlocks?.(true) ?? [];
+    const findBlock = (type: string) => blocks.find((block: any) => block.type === type);
+    const requiredFields: Array<[string, string, string]> = [
+        ['trade_definition_market', 'MARKET_LIST', 'synthetic_index'],
+        ['trade_definition_market', 'SUBMARKET_LIST', 'random_index'],
+        ['trade_definition_market', 'SYMBOL_LIST', symbol],
+        ['trade_definition_tradetype', 'TRADETYPECAT_LIST', 'digits'],
+        ['trade_definition_tradetype', 'TRADETYPE_LIST', 'evenodd'],
+        ['trade_definition_contracttype', 'TYPE_LIST', 'both'],
+    ];
+    for (const [blockType, fieldName, expected] of requiredFields) {
+        if (findBlock(blockType)?.getFieldValue(fieldName) !== expected) {
+            throw new Error(`DBot did not restore Bot #11's ${fieldName} selection. Keep the bot stopped and retry.`);
+        }
     }
 }
 

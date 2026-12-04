@@ -11,6 +11,7 @@ import {
     prefetchBotXml,
     restoreMatchesKingWorkspaceSymbol,
     restoreEvenOddBeastWorkspace,
+    restoreEvenOddEntryScannerWorkspace,
     restoreRiseFallSignalsWorkspace,
     runOverUnderSecretWeapon,
     restoreOverUnderWorkspaceSymbol,
@@ -1032,6 +1033,7 @@ const AiSignalsPage: React.FC = () => {
     useEffect(() => {
         prefetchBotXml('over-under-secret-weapon');
         prefetchBotXml('even-odd-beast');
+        prefetchBotXml('even-odd-scanner');
         prefetchBotXml('rise-fall-signals-v1');
         prefetchBotXml('matches-king');
     }, []);
@@ -1396,18 +1398,27 @@ const AiSignalsPage: React.FC = () => {
         const selected = selectedEvenOddSignal;
         if (!selected) return;
         const strategy2 = selected.strategy === '2';
+        const strategy3 = selected.strategy === '3';
+        const botId = strategy3 ? 'even-odd-scanner' : 'even-odd-beast';
+        const botName = strategy3
+            ? 'Even / Odd Entry Scanner'
+            : strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast';
         setEvenOddBeastSaving(true);
         setEvenOddBeastError('');
         try {
-            const signalStillQualifies = strategy2
-                ? selected.side === selected.analysis.signal && hasStrongEvenOddStrategy2Signal(selected.analysis)
-                : selected.side === selected.analysis.signal && hasStrongEvenOddBeastSignal(selected.analysis);
+            const signalStillQualifies = strategy3
+                ? selected.side === selected.analysis.side &&
+                    selected.analysis.isQualified &&
+                    selected.analysis.secondLeast?.digit === selected.entryDigit
+                : strategy2
+                    ? selected.side === selected.analysis.signal && hasStrongEvenOddStrategy2Signal(selected.analysis)
+                    : selected.side === selected.analysis.signal && hasStrongEvenOddBeastSignal(selected.analysis);
             if (!signalStillQualifies) {
-                throw new Error('This Even/Odd setup does not pass every required condition. Re-scan and choose a strong signal.');
+                throw new Error('This Even/Odd setup no longer passes every required condition. Re-scan and choose a strong signal.');
             }
             if (!store) throw new Error('DBot Builder is not ready.');
             if (store.run_panel?.is_running) {
-                throw new Error(`Stop the currently running bot before loading ${strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast'}.`);
+                throw new Error(`Stop the currently running bot before loading ${botName}.`);
             }
             for (const [label, value] of [
                 ['Stake', settings.stake],
@@ -1427,16 +1438,18 @@ const AiSignalsPage: React.FC = () => {
                 symbol: selected.symbol.code,
                 symbolLabel: selected.symbol.label,
                 direction: selected.side,
-                entryPoint: strategy2
-                    ? 'Strategy 2 indicators · bot waits for the OOE/EEO entry pattern'
-                    : 'One-minute indicator setup',
+                entryPoint: strategy3
+                    ? `Digit ${selected.entryDigit}`
+                    : strategy2
+                        ? 'Strategy 2 indicators · bot waits for the OOE/EEO entry pattern'
+                        : 'One-minute indicator setup',
                 confidence: 100,
                 market: 'even_odd',
                 maxTrades: settings.maxTrades,
                 evenOddStrategy: strategy2 ? '2' : '1',
             };
             const document = await fetchAndPatchBot(
-                'even-odd-beast',
+                botId,
                 signal,
                 settings.stake,
                 settings.takeProfit,
@@ -1450,21 +1463,30 @@ const AiSignalsPage: React.FC = () => {
             }
 
             loadPatchedBotIntoWorkspace(new XMLSerializer().serializeToString(document.documentElement), workspace);
-            setWorkspaceBotTemplateIdentity(workspace, 'even-odd-beast');
-            await restoreEvenOddBeastWorkspace(
-                workspace,
-                selected.symbol.code,
-                selected.side,
-                savedDropdownSelections,
-                strategy2 ? 'STRATEGY_2' : 'LOCKED',
-            );
-            store.journal.setActiveBotTemplateId('even-odd-beast');
-            store.save_modal.updateBotName(strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast');
+            setWorkspaceBotTemplateIdentity(workspace, botId);
+            if (strategy3) {
+                await restoreEvenOddEntryScannerWorkspace(
+                    workspace,
+                    selected.symbol.code,
+                    selected.side,
+                    savedDropdownSelections,
+                );
+            } else {
+                await restoreEvenOddBeastWorkspace(
+                    workspace,
+                    selected.symbol.code,
+                    selected.side,
+                    savedDropdownSelections,
+                    strategy2 ? 'STRATEGY_2' : 'LOCKED',
+                );
+            }
+            store.journal.setActiveBotTemplateId(botId);
+            store.save_modal.updateBotName(botName);
 
             store.dashboard.setActiveTab(DBOT_TABS.BOT_BUILDER);
             await waitForBotBuilderReady();
             if (typeof store.run_panel?.onRunButtonClick !== 'function') {
-                throw new Error(`DBot Builder could not start ${strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast'}. Open Builder and try again.`);
+                throw new Error(`DBot Builder could not start ${botName}. Open Builder and try again.`);
             }
             const isLoggedIn = store.run_panel.core?.client?.is_logged_in;
             await store.run_panel.onRunButtonClick();
@@ -1472,11 +1494,11 @@ const AiSignalsPage: React.FC = () => {
                 if (isLoggedIn === false) {
                     throw new Error('Your Deriv account is not connected to DBot. Reconnect the account, then try again.');
                 }
-                throw new Error(`DBot blocked ${strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast'} from starting. Check the Builder log for missing settings.`);
+                throw new Error(`DBot blocked ${botName} from starting. Check the Builder log for missing settings.`);
             }
             setSelectedEvenOddSignal(null);
         } catch (error: any) {
-            setEvenOddBeastError(error?.message || `Could not save the signal to ${strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast'}.`);
+            setEvenOddBeastError(error?.message || `Could not save the signal to ${botName}.`);
         } finally {
             setEvenOddBeastSaving(false);
         }

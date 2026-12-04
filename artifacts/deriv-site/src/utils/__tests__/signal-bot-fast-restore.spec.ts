@@ -1,6 +1,7 @@
 import { restoreDropdownSelections } from '@/external/bot-skeleton/scratch/utils';
 import {
     restoreEvenOddBeastWorkspace,
+    restoreEvenOddEntryScannerWorkspace,
     restoreMatchesKingWorkspaceSymbol,
 } from '../bot-patch';
 
@@ -101,6 +102,29 @@ describe('fast AI signal bot dropdown restoration', () => {
             MODE: 'STRATEGY_2',
         });
         expect(workspace.getAllBlocks()[4].fields.PURCHASE_LIST).toBe('DIGITEVEN');
+    });
+
+    it('restores Bot #11 to the selected continuous market and parity', async () => {
+        const workspace = makeWorkspace('DIGITEVEN');
+
+        await restoreEvenOddEntryScannerWorkspace(
+            workspace,
+            '1HZ30V',
+            'ODD',
+            { PURCHASE_LIST: ['DIGITEVEN'] },
+        );
+
+        expect(workspace.getAllBlocks()[0].fields).toEqual({
+            MARKET_LIST: 'synthetic_index',
+            SUBMARKET_LIST: 'random_index',
+            SYMBOL_LIST: '1HZ30V',
+        });
+        expect(workspace.getAllBlocks()[1].fields).toEqual({
+            TRADETYPECAT_LIST: 'digits',
+            TRADETYPE_LIST: 'evenodd',
+        });
+        expect(workspace.getAllBlocks()[2].fields.TYPE_LIST).toBe('both');
+        expect(workspace.getAllBlocks()[4].fields.PURCHASE_LIST).toBe('DIGITODD');
     });
 
     it('restores Matches King settings synchronously under the XML import guard', async () => {

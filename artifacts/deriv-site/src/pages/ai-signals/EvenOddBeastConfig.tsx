@@ -44,6 +44,10 @@ function loadSavedSettings() {
 
 export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave }: Props) {
     const strategy2 = selection.strategy === '2';
+    const strategy3 = selection.strategy === '3';
+    const botName = strategy3
+        ? 'Even / Odd Entry Scanner'
+        : strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast';
     const [initial] = useState(loadSavedSettings);
     const [stake, setStake] = useState(initial.stake);
     const [takeProfit, setTakeProfit] = useState(initial.takeProfit);
@@ -72,7 +76,7 @@ export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave 
             setValidationError('Martingale must be at least 1×.');
             return;
         }
-        if (!Number.isInteger(settings.maxTrades) || settings.maxTrades < 1 || settings.maxTrades > 10000) {
+        if (!strategy3 && (!Number.isInteger(settings.maxTrades) || settings.maxTrades < 1 || settings.maxTrades > 10000)) {
             setValidationError('Maximum trades must be a whole number from 1 to 10,000.');
             return;
         }
@@ -104,7 +108,7 @@ export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave 
             >
                 <header className='ai-runcfg__header'>
                     <span id='even-odd-beast-config-title'>
-                        Configure {strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast'}
+                        Configure {botName}
                     </span>
                     <button
                         type='button'
@@ -125,7 +129,9 @@ export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave 
                 <p className='ou-secret-weapon__note'>
                     {strategy2
                         ? 'The bot waits for two or more opposite-parity digits followed by the selected parity (OOE for EVEN, EEO for ODD), then repeats only while Strategy 2 indicators remain active. RSI limits are 10 entries in 45–55 or 5 in the directional 60–70 / 30–40 zone; the count resets when the RSI zone changes or ends.'
-                        : 'The signal supplies the market and side. Even Odd Beast waits for its internal entry trigger, then repeats the selected side while that setup remains active. Take profit and stop loss stop the run.'}
+                        : strategy3
+                            ? `Bot #11 waits for the yellow second-least digit (${selection.entryDigit}) on ${selection.symbol.code}, then trades ${selection.side}. This market stays locked until you stop the bot.`
+                            : 'The signal supplies the market and side. Even Odd Beast waits for its internal entry trigger, then repeats the selected side while that setup remains active. Take profit and stop loss stop the run.'}
                 </p>
 
                 {([
@@ -134,7 +140,7 @@ export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave 
                     { label: 'Stop Loss ($)', key: 'stopLoss' as const, min: '0.01', max: undefined, step: '0.5' },
                     { label: 'Martingale multiplier (×)', key: 'martingale' as const, min: '1', max: undefined, step: '0.1' },
                     { label: 'Maximum trades', key: 'maxTrades' as const, min: '1', max: '10000', step: '1' },
-                ]).map(field => (
+                ]).filter(field => !strategy3 || field.key !== 'maxTrades').map(field => (
                     <label key={field.key} className='ai-runcfg__field'>
                         <span>{field.label}</span>
                         <input
@@ -156,7 +162,7 @@ export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave 
                         />
                     </label>
                 ))}
-                <p className='ou-secret-weapon__note'>The bot stops after this many completed trades.</p>
+                {!strategy3 && <p className='ou-secret-weapon__note'>The bot stops after this many completed trades.</p>}
 
                 {(error || validationError) && (
                     <div className='ai-panel__run-err' role='alert'>{error || validationError}</div>
@@ -170,7 +176,7 @@ export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave 
                 >
                     {loading
                         ? 'Saving settings and starting…'
-                        : `Save and Run ${strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast'}`}
+                        : `Save and Run ${botName}`}
                 </button>
             </section>
         </div>
