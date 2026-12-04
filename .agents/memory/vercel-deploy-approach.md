@@ -159,11 +159,11 @@ After a prebuilt production deployment, check `/api/healthz` and the exact API r
 
 ## Confirm Vercel project access before publishing
 
-A valid Vercel token and matching local project ID do not prove the connected account can access that project. The CLI may authenticate successfully while the account's team lists no projects and the linked project returns 404.
+A Vercel connector can return 403 even when the existing `VERCEL_TOKEN` secret can access the project linked in `.vercel/project.json`. Check each existing authorization path before treating the project as inaccessible.
 
-**Why:** The configured prebuilt deployment could not find the linked project, and the connected account exposed no matching project even though the production domain remained live.
+**Why:** The connected Vercel integration could not access the linked project, but the already-configured project token did; it enabled a successful prebuilt release without changing accounts or project links.
 
-**How to apply:** Before retrying a blocked publish, list the connected Vercel account's teams and projects. Do not create a replacement project or change the local project link to work around a 404; ask the owner to restore access or connect the account that owns the existing project.
+**How to apply:** Check whether the configured token exists without displaying it, then make a read-only request for the exact linked project. If that succeeds, deploy through the existing project link and do not ask the user to reconnect. If no existing authorization works, stop and explain the access issue; never create a replacement project or repeatedly ask for reconnection.
 
 When the Vercel project must use CLI-prebuilt releases, disconnect its Git repository link before relying on the prebuilt deployment. A later Git-triggered production build can take over the custom-domain aliases and omit the rewrite even though the prebuilt deployment was correct.
 
