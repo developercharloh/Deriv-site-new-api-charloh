@@ -78,5 +78,5 @@
 - [Matches signal historical replay](matches-signal-replay.md) — replay historical ticks into minute candles; candle-only history cannot reproduce intraminute flatness or the two-second entry check.
 - [Deriv TradingView embed](deriv-trading-view-launch.md) — use the `/deriv` route and a full-height tab layout; the domain root can show a blank nested chart.
 - [Over/Under signal confidence](deriv-over-under-signal-confidence.md) — display recent 60-tick contract hit rate as historical context, not a guaranteed probability or an indicator-check score.
-- [Rise/Fall Signals entry rule](rise-fall-signals-entry-rule.md) — require three adverse completed one-minute candles, then a fourth in the locked direction (FFFR/RRRF), before DBot buys.
+- [Rise/Fall Signals entry rule](rise-fall-signals-entry-rule.md) — keep the READY one-minute setup and locked side, then latch execution after the matching intraminute tick pattern.
 - [TradingView Advance/Decline](deriv-advance-decline.md) — match the built-in ratio and zero-decline fallback across both continuous and standard volatility families.

@@ -18,7 +18,7 @@ import {
     OVER_UNDER_INDICATOR_MODES,
 } from '@/utils/over-under-indicator-strategy';
 import { analyzeEvenOddBeastCandles } from '@/utils/even-odd-beast-strategy';
-import { evaluateRiseFallEntryPattern, RiseFallEntryGate } from '@/utils/rise-fall-signals-entry';
+import { RiseFallEntryGate } from '@/utils/rise-fall-signals-entry';
 
 const VOLATILITY_SCAN_REQUEST_GAP_MS = 750;
 const VOLATILITY_SCAN_HISTORY_RETRIES = 2;
@@ -234,6 +234,7 @@ export default Engine =>
             super(...args);
             this.tickListenerKey = null;
             this.latestTick = null;
+            this.riseFallSignalsLockedSide = null;
             this.volatilitySelectionLock = null;
             this.volatilityPreferredMarket = null;
             this.volatilityExcludedMarket = null;
@@ -253,9 +254,7 @@ export default Engine =>
             this.evenOddBeastLastPurchaseEpoch = null;
             this.evenOddBeastLastJournalSignature = null;
             this.evenOddBeastLastError = null;
-            this.riseFallSignalsEntryAnalysisCache = null;
             this.riseFallSignalsEntryGate = new RiseFallEntryGate();
-            this.riseFallSignalsEntryLastError = null;
         }
 
         async watchTicks(symbol) {
@@ -280,6 +279,9 @@ export default Engine =>
                     }
                     const lastTick = ticks.slice(-1)[0];
                     this.latestTick = lastTick;
+                    if (this.riseFallSignalsLockedSide) {
+                        this.observeRiseFallSignalsTick(this.riseFallSignalsLockedSide, lastTick);
+                    }
                     const { epoch } = lastTick;
                     markBotTick(symbol, epoch);
                     this.store.dispatch({ type: constants.NEW_TICK, payload: epoch });
@@ -1798,53 +1800,32 @@ export default Engine =>
         async getRiseFallSignalsEntry(side) {
             const selectedSide = String(side ?? '').trim().toUpperCase();
             if (selectedSide !== 'RISE' && selectedSide !== 'FALL') return false;
+            if (this.riseFallSignalsLockedSide && this.riseFallSignalsLockedSide !== selectedSide) return false;
+            this.riseFallSignalsLockedSide = selectedSide;
 
             const tick = this.latestTick;
             const brokerEpoch = Number(this.getPurchaseConditionTick());
             if (!tick || !Number.isFinite(brokerEpoch) || Number(tick.epoch) !== brokerEpoch) return false;
 
-            const cacheKey = `${this.symbol}:${selectedSide}:${brokerEpoch}`;
-            if (!this.riseFallSignalsEntryAnalysisCache || this.riseFallSignalsEntryAnalysisCache.key !== cacheKey) {
-                this.riseFallSignalsEntryAnalysisCache = {
-                    key: cacheKey,
-                    promise: Promise.resolve()
-                        // Do not use getOhlc here: FAST execution substitutes
-                        // quote snapshots for broker candles.
-                        .then(() =>
-                            this.$scope.ticksService.request({
-                                symbol: this.symbol,
-                                granularity: 60,
-                            })
-                        )
-                        .then(candles =>
-                            evaluateRiseFallEntryPattern({
-                                candles: (Array.isArray(candles) ? candles : []).map(candle => ({
-                                    time: Number(candle.open_time ?? candle.time ?? candle.epoch),
-                                    open: Number(candle.open),
-                                    close: Number(candle.close),
-                                })),
-                                side: selectedSide,
-                                expectedCurrentCandleTime: Math.floor(brokerEpoch / 60) * 60,
-                            })
-                        ),
-                };
-            }
+            return this.observeRiseFallSignalsTick(selectedSide, tick).matches;
+        }
 
-            let analysis;
-            try {
-                analysis = await this.riseFallSignalsEntryAnalysisCache.promise;
-                this.riseFallSignalsEntryLastError = null;
-            } catch (error) {
-                const message = error instanceof Error ? error.message : String(error);
-                if (this.riseFallSignalsEntryLastError !== message) {
-                    this.riseFallSignalsEntryLastError = message;
-                    globalObserver.emit('ui.log.error', `Rise/Fall signal candle data unavailable: ${message}`);
-                }
-                return false;
-            }
+        observeRiseFallSignalsTick(side, tick) {
+            const analysis = this.riseFallSignalsEntryGate.observe({
+                side,
+                symbol: this.symbol,
+                quote: tick.quote,
+                epoch: Number(tick.epoch),
+                tickIdentity: tick,
+            });
 
-            if (this.latestTick !== tick || Number(this.getPurchaseConditionTick()) !== brokerEpoch) return false;
-            return this.riseFallSignalsEntryGate.consume(analysis, this.symbol);
+            if (!analysis.duplicate) {
+                globalObserver.emit('bot.analysis.rise_fall_tick', {
+                    ...analysis,
+                    market: this.symbol,
+                });
+            }
+            return analysis;
         }
         async getEvenOddBeastSignal(side, mode = 'AUTO') {
             const selectedSide = String(side ?? '').trim().toUpperCase();

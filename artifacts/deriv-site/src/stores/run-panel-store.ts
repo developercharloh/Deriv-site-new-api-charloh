@@ -165,6 +165,7 @@ export default class RunPanelStore {
             onBotContractEvent: action,
             onError: action,
             onLastDigitsAnalysis: action.bound,
+            onRiseFallTickAnalysis: action.bound,
             onSmartOver2Analysis: action.bound,
             onSmartOver2RecoveryEvent: action.bound,
             onParityAnalysis: action.bound,
@@ -1303,6 +1304,53 @@ export default class RunPanelStore {
         );
     };
 
+    onRiseFallTickAnalysis = (analysis: {
+        market?: string;
+        side: 'RISE' | 'FALL';
+        quote: string;
+        epoch: number;
+        candleTime: number;
+        tickDirection: 'R' | 'F' | '=' | 'START';
+        tickSequence: Array<{ direction: 'R' | 'F' | '=' | 'START'; quote: string }>;
+        pattern: string | null;
+        matches: boolean;
+        triggered: boolean;
+        latched: boolean;
+    }) => {
+        const activeJournalScope = getSmartOver2JournalScope(this.root_store.journal.active_bot_template_id);
+        if (activeJournalScope !== 'rise-fall-master') return;
+
+        const sideLabel = analysis.side === 'RISE' ? 'RISE' : 'FALL';
+        const expectedPattern = analysis.side === 'RISE' ? 'FFF → R' : 'RRR → F';
+        const tickLabels = analysis.tickSequence
+            .map(tick => `${tick.direction}${tick.direction === 'START' ? '' : ` @ ${tick.quote}`}`)
+            .join(' · ');
+        const tickStatus = analysis.latched
+            ? `CONTINUOUS ${sideLabel} entries active`
+            : `Waiting for ${expectedPattern} to confirm ${sideLabel}`;
+        const minuteLabel = new Date(analysis.candleTime * 1000).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+
+        this.root_store.journal.updateRiseFallTickMessage(
+            `[Rise/Fall Signals] Tick stream · ${analysis.market || 'N/A'} · ` +
+                `${sideLabel} setup · 1-minute candle ${minuteLabel} · ` +
+                `Ticks: ${tickLabels} · Latest: ${analysis.tickDirection} @ ${analysis.quote} · ${tickStatus}`,
+            analysis.candleTime
+        );
+
+        if (analysis.triggered) {
+            this.root_store.journal.pushMessage(
+                `[Rise/Fall Signals] ${sideLabel} setup confirmed by ${analysis.pattern} ticks. ` +
+                    `Starting continuous ${sideLabel} entries without rechecking the setup.`,
+                MessageTypes.NOTIFY,
+                'journal__text',
+                { botTemplateId: 'rise-fall-signals-v1' }
+            );
+        }
+    };
+
     onEvenOddBeastAnalysis = (analysis: TEvenOddBeastAnalysis) => {
         const activeJournalScope = getSmartOver2JournalScope(this.root_store.journal.active_bot_template_id);
         if (analysis.journalScope !== 'even-odd-beast' || analysis.journalScope !== activeJournalScope) return;
@@ -1946,6 +1994,7 @@ export default class RunPanelStore {
         observer.register('ui.log.notify', journal.onNotify);
         observer.register('ui.log.success', journal.onLogSuccess);
         observer.register('bot.analysis.condition', this.onLastDigitsAnalysis);
+        observer.register('bot.analysis.rise_fall_tick', this.onRiseFallTickAnalysis);
         observer.register('bot.analysis.even_odd_beast', this.onEvenOddBeastAnalysis);
         observer.register('bot.analysis.smart_over2', this.onSmartOver2Analysis);
         observer.register('bot.smart_over2.recovery', this.onSmartOver2RecoveryEvent);
@@ -1972,6 +2021,7 @@ export default class RunPanelStore {
         observer.unregisterAll('ui.log.notify');
         observer.unregisterAll('ui.log.success');
         observer.unregister('bot.analysis.condition', this.onLastDigitsAnalysis);
+        observer.unregister('bot.analysis.rise_fall_tick', this.onRiseFallTickAnalysis);
         observer.unregister('bot.analysis.even_odd_beast', this.onEvenOddBeastAnalysis);
         observer.unregister('bot.analysis.smart_over2', this.onSmartOver2Analysis);
         observer.unregister('bot.smart_over2.recovery', this.onSmartOver2RecoveryEvent);

@@ -17,6 +17,57 @@ import { autorun } from 'mobx';
 
 describe('Binary Matrix analysis observer integration', () => {
     afterEach(() => {
+        observer.unregisterAll('bot.analysis.rise_fall_tick');
+    });
+
+    it('updates the Rise/Fall tick Journal row and records the matched entry direction', () => {
+        const journal = {
+            pushMessage: jest.fn(),
+            updateRiseFallTickMessage: jest.fn(),
+            active_bot_template_id: 'rise-fall-signals-v1',
+        };
+        const runPanel = new RunPanelStore(
+            { dbot: {}, journal } as any,
+            {
+                client: { loginid: null },
+                common: { is_socket_opened: false },
+                ui: {},
+            } as any
+        );
+        runPanel.onMount();
+
+        observer.emit('bot.analysis.rise_fall_tick', {
+            market: '1HZ100V',
+            side: 'FALL',
+            quote: '101.5',
+            epoch: 1_700_000_004,
+            candleTime: 1_700_000_000,
+            tickDirection: 'F',
+            tickSequence: [
+                { direction: 'R', quote: '100' },
+                { direction: 'R', quote: '101' },
+                { direction: 'R', quote: '102' },
+                { direction: 'F', quote: '101.5' },
+            ],
+            pattern: 'RRRF',
+            matches: true,
+            triggered: true,
+            latched: true,
+        });
+
+        expect(journal.updateRiseFallTickMessage).toHaveBeenCalledWith(
+            expect.stringContaining('Ticks: R @ 100 · R @ 101 · R @ 102 · F @ 101.5'),
+            1_700_000_000
+        );
+        expect(journal.pushMessage).toHaveBeenCalledWith(
+            expect.stringContaining('FALL setup confirmed by RRRF ticks'),
+            MessageTypes.NOTIFY,
+            'journal__text',
+            { botTemplateId: 'rise-fall-signals-v1' }
+        );
+    });
+
+    afterEach(() => {
         observer.unregisterAll('bot.analysis.condition');
         observer.unregisterAll('bot.analysis.smart_over2');
         observer.unregisterAll('bot.smart_over2.recovery');

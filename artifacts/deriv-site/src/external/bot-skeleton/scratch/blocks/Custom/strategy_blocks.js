@@ -299,13 +299,13 @@ registerBoolean({
 
 registerBoolean({
     type: 'rise_fall_signals_entry_gate',
-    message0: 'Rise/Fall Signals V1 %1 candle pattern is ready',
+    message0: 'Rise/Fall Signals V1 %1 tick entry is ready',
     args0: [
         dropdown('SIDE', [['Rise', 'RISE'], ['Fall', 'FALL']]),
     ],
     category: window.Blockly.Categories.Before_Purchase,
     tooltip:
-        'Waits for three consecutive one-minute candles against the locked signal, followed by a closed candle in the signal direction. RISE uses FFFR; FALL uses RRRF.',
+        'Uses the selected one-minute Rise/Fall signal as the locked setup. RISE waits for exactly FFFR ticks; FALL waits for exactly RRRF ticks within one one-minute candle. Once confirmed, the gate stays open for continuous entries.',
     meta: 'Rise/Fall Signals V1 entry pattern',
     generatorCode: block => [
         `Bot.getRiseFallSignalsEntry('${block.getFieldValue('SIDE') || 'RISE'}')`,

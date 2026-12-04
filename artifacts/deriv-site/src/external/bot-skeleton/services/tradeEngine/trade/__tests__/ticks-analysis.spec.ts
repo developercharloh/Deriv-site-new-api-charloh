@@ -15,6 +15,78 @@ import {
 class BaseEngine {}
 
 describe('Ticks last-digit analysis events', () => {
+    it('uses the locked Rise/Fall side, emits the live tick stream, and stays latched after entry', async () => {
+        const Engine = Ticks(BaseEngine as any);
+        const engine: any = new Engine();
+        const emit = jest.spyOn(observer, 'emit');
+        engine.symbol = '1HZ100V';
+        engine.getPurchaseConditionTick = jest.fn(() => engine.latestTick.epoch);
+        engine.latestTick = { epoch: 1_700_000_000, quote: 100 };
+        await expect(engine.getRiseFallSignalsEntry('FALL')).resolves.toBe(false);
+
+        for (const [epoch, quote] of [
+            [1_700_000_001, 101],
+            [1_700_000_002, 102],
+            [1_700_000_003, 103],
+            [1_700_000_004, 102],
+        ]) {
+            engine.latestTick = { epoch, quote };
+            await engine.getRiseFallSignalsEntry('FALL');
+        }
+
+        expect(emit).toHaveBeenCalledWith(
+            'bot.analysis.rise_fall_tick',
+            expect.objectContaining({
+                side: 'FALL',
+                market: '1HZ100V',
+                pattern: 'RRRF',
+                triggered: true,
+                matches: true,
+            })
+        );
+        engine.latestTick = { epoch: 1_700_000_005, quote: 103 };
+        await expect(engine.getRiseFallSignalsEntry('FALL')).resolves.toBe(true);
+        await expect(engine.getRiseFallSignalsEntry('RISE')).resolves.toBe(false);
+        emit.mockRestore();
+    });
+
+    it('continues journaling subscribed ticks while the bot is between purchases', async () => {
+        const Engine = Ticks(BaseEngine as any);
+        const engine: any = new Engine();
+        const emit = jest.spyOn(observer, 'emit');
+        let tickCallback: ((ticks: Array<{ epoch: number; quote: number }>) => void) | undefined;
+        engine.store = { dispatch: jest.fn() };
+        engine.observer = { emit: jest.fn() };
+        engine.riseFallSignalsLockedSide = 'FALL';
+        engine.$scope = {
+            ticksService: {
+                monitor: jest.fn(async ({ callback }) => {
+                    tickCallback = callback;
+                    return 'rise-fall-tick-stream';
+                }),
+            },
+        };
+
+        await engine.watchTicks('1HZ100V');
+        tickCallback?.([{ epoch: 1_700_000_000, quote: 100 }]);
+        tickCallback?.([{ epoch: 1_700_000_001, quote: 101 }]);
+        tickCallback?.([{ epoch: 1_700_000_002, quote: 102 }]);
+
+        expect(emit).toHaveBeenCalledTimes(3);
+        expect(emit).toHaveBeenLastCalledWith(
+            'bot.analysis.rise_fall_tick',
+            expect.objectContaining({
+                side: 'FALL',
+                market: '1HZ100V',
+                tickDirection: 'R',
+                tickSequence: expect.arrayContaining([
+                    expect.objectContaining({ direction: 'R', quote: '102' }),
+                ]),
+            })
+        );
+        emit.mockRestore();
+    });
+
     it.each([
         [[3, 4, 5, 6], true],
         [[3, 4, 5, 7], false],

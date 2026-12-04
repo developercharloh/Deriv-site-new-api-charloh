@@ -1,102 +1,156 @@
-import {
-    evaluateRiseFallEntryPattern,
-    RiseFallEntryGate,
-    type RiseFallEntryCandle,
-} from '../rise-fall-signals-entry';
+import { RiseFallEntryGate } from '../rise-fall-signals-entry';
 
-const candlesFor = (pattern: string, currentTime = 300): RiseFallEntryCandle[] => [
-    ...[...pattern].map((color, index) => ({
-        time: 60 + index * 60,
-        open: color === 'R' ? 10 + index : 10 + index,
-        close: color === 'R' ? 11 + index : 9 + index,
-    })),
-    { time: currentTime, open: 10, close: 10.1 },
-];
-
-describe('Rise/Fall Signals V1 entry pattern', () => {
-    it('accepts FFFR for a locked Rise signal after the current minute starts', () => {
-        const result = evaluateRiseFallEntryPattern({
-            candles: candlesFor('FFFR'),
-            side: 'RISE',
-            expectedCurrentCandleTime: 300,
+function observeQuotes(
+    gate: RiseFallEntryGate,
+    side: 'RISE' | 'FALL',
+    quotes: number[],
+    startEpoch = 1_700_000_000,
+) {
+    return quotes.map((quote, index) => {
+        const tick = { epoch: startEpoch + index, quote };
+        return gate.observe({
+            side,
+            symbol: '1HZ100V',
+            quote,
+            epoch: tick.epoch,
+            tickIdentity: tick,
         });
+    });
+}
 
-        expect(result).toMatchObject({
-            side: 'RISE',
-            pattern: 'FFFR',
-            triggerCandleTime: 240,
+describe('Rise/Fall Signals tick entry gate', () => {
+    it('triggers the locked Fall setup on three rising ticks then a falling tick', () => {
+        const gate = new RiseFallEntryGate();
+        const results = observeQuotes(gate, 'FALL', [100, 101, 102, 103, 102]);
+
+        expect(results[results.length - 1]).toMatchObject({
+            side: 'FALL',
+            pattern: 'RRRF',
+            tickDirection: 'F',
             matches: true,
+            triggered: true,
+            latched: true,
             reason: 'ready',
         });
     });
 
-    it('accepts RRRF for a locked Fall signal', () => {
-        const result = evaluateRiseFallEntryPattern({
-            candles: candlesFor('RRRF'),
-            side: 'FALL',
-            expectedCurrentCandleTime: 300,
-        });
+    it('triggers the locked Rise setup on three falling ticks then a rising tick', () => {
+        const results = observeQuotes(new RiseFallEntryGate(), 'RISE', [100, 99, 98, 97, 98]);
 
-        expect(result).toMatchObject({
-            side: 'FALL',
-            pattern: 'RRRF',
-            triggerCandleTime: 240,
+        expect(results[results.length - 1]).toMatchObject({
+            side: 'RISE',
+            pattern: 'FFFR',
+            tickDirection: 'R',
             matches: true,
+            triggered: true,
+            latched: true,
         });
     });
 
-    it('does not count the forming candle or accept a wrong or nonconsecutive pattern', () => {
-        expect(evaluateRiseFallEntryPattern({
-            candles: candlesFor('FFRR'),
-            side: 'RISE',
-            expectedCurrentCandleTime: 300,
-        }).reason).toBe('pattern_mismatch');
-        expect(evaluateRiseFallEntryPattern({
-            candles: candlesFor('FFFR').map((candle, index) =>
-                index === 2 ? { ...candle, time: candle.time + 30 } : candle
-            ),
-            side: 'RISE',
-            expectedCurrentCandleTime: 300,
-        }).reason).toBe('candle_gap');
-        expect(evaluateRiseFallEntryPattern({
-            candles: candlesFor('FFFR').map((candle, index) =>
-                index === 1 ? { ...candle, close: candle.open } : candle
-            ),
-            side: 'RISE',
-            expectedCurrentCandleTime: 300,
-        }).reason).toBe('flat_candle');
-    });
+    it('does not trigger the opposite pattern for the locked side', () => {
+        const results = observeQuotes(new RiseFallEntryGate(), 'RISE', [100, 101, 102, 103, 102]);
 
-    it('requires the live minute candle and valid history before evaluating', () => {
-        const candles = candlesFor('FFFR');
-        const threeClosedBarsAndCurrent = [candles[0], candles[1], candles[2], candles[4]];
-        expect(evaluateRiseFallEntryPattern({
-            candles: candles.slice(0, -1),
-            side: 'RISE',
-            expectedCurrentCandleTime: 300,
-        }).reason).toBe('missing_current_candle');
-        expect(evaluateRiseFallEntryPattern({
-            candles: threeClosedBarsAndCurrent,
-            side: 'RISE',
-            expectedCurrentCandleTime: 300,
-        }).reason).toBe('insufficient_history');
-        expect(evaluateRiseFallEntryPattern({
-            candles,
-            side: 'WAIT',
-            expectedCurrentCandleTime: 300,
-        }).reason).toBe('invalid_side');
-    });
-
-    it('consumes each matching fourth candle once per market', () => {
-        const analysis = evaluateRiseFallEntryPattern({
-            candles: candlesFor('FFFR'),
-            side: 'RISE',
-            expectedCurrentCandleTime: 300,
+        expect(results[results.length - 1]).toMatchObject({
+            pattern: 'RRRF',
+            matches: false,
+            triggered: false,
+            reason: 'wrong_side_pattern',
         });
+    });
+
+    it('requires exactly three consecutive contrary ticks before the confirmation tick', () => {
+        const results = observeQuotes(new RiseFallEntryGate(), 'FALL', [100, 101, 102, 103, 104, 103]);
+
+        expect(results[results.length - 1]).toMatchObject({
+            pattern: null,
+            matches: false,
+            triggered: false,
+            reason: 'waiting_for_pattern',
+        });
+    });
+
+    it('requires consecutive directional ticks and lets a flat tick break the pattern', () => {
+        const results = observeQuotes(new RiseFallEntryGate(), 'FALL', [100, 101, 102, 102, 103, 102]);
+
+        expect(results[results.length - 1]).toMatchObject({
+            pattern: null,
+            matches: false,
+            triggered: false,
+        });
+        expect(results[3].tickDirection).toBe('=');
+    });
+
+    it('does not carry a partial tick pattern into the next one-minute candle', () => {
+        const results = observeQuotes(
+            new RiseFallEntryGate(),
+            'FALL',
+            [100, 101, 102, 103, 102],
+            1_700_000_038,
+        );
+
+        expect(results[2].candleTime).not.toBe(results[1].candleTime);
+        expect(results[4]).toMatchObject({
+            matches: false,
+            triggered: false,
+            pattern: null,
+        });
+    });
+
+    it('keeps the entry gate open after confirmation, including across one-minute candles', () => {
         const gate = new RiseFallEntryGate();
+        const results = observeQuotes(gate, 'FALL', [100, 101, 102, 103, 102], 1_700_000_040);
+        const nextCandleTick = gate.observe({
+            side: 'FALL',
+            symbol: '1HZ100V',
+            quote: 103,
+            epoch: 1_700_000_100,
+            tickIdentity: { epoch: 1_700_000_100, quote: 103 },
+        });
 
-        expect(gate.consume(analysis, '1HZ25V')).toBe(true);
-        expect(gate.consume(analysis, '1HZ25V')).toBe(false);
-        expect(gate.consume(analysis, '1HZ50V')).toBe(true);
+        expect(results[4].triggered).toBe(true);
+        expect(nextCandleTick).toMatchObject({
+            matches: true,
+            triggered: false,
+            latched: true,
+            reason: 'latched',
+        });
+        expect(nextCandleTick.candleTime).not.toBe(results[4].candleTime);
+        expect(nextCandleTick.tickSequence).toHaveLength(1);
+    });
+
+    it('does not count the same broker tick twice', () => {
+        const gate = new RiseFallEntryGate();
+        const tick = { epoch: 1_700_000_000, quote: 100 };
+        const input = {
+            side: 'FALL',
+            symbol: '1HZ100V',
+            quote: tick.quote,
+            epoch: tick.epoch,
+            tickIdentity: tick,
+        };
+
+        expect(gate.observe(input).tickDirection).toBe('START');
+        expect(gate.observe(input)).toMatchObject({
+            duplicate: true,
+            reason: 'duplicate_tick',
+        });
+    });
+
+    it('rejects invalid sides and malformed ticks', () => {
+        const gate = new RiseFallEntryGate();
+        expect(gate.observe({
+            side: 'WAIT',
+            symbol: '1HZ100V',
+            quote: 100,
+            epoch: 1_700_000_000,
+            tickIdentity: {},
+        }).reason).toBe('invalid_side');
+        expect(gate.observe({
+            side: 'RISE',
+            symbol: '1HZ100V',
+            quote: Number.NaN,
+            epoch: 1_700_000_000,
+            tickIdentity: {},
+        }).reason).toBe('invalid_tick');
     });
 });

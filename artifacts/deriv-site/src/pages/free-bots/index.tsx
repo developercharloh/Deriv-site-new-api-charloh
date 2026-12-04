@@ -148,11 +148,11 @@ const BOTS: BotConfig[] = [
         name: 'Rise fall Signals bot V1',
         emoji: '📈📉',
         description:
-            'Choose a READY Rise/Fall signal from AI Signals. The bot locks that direction and volatility market, then waits for four completed one-minute candles: FFFR for Rise or RRRF for Fall. It uses DBot’s normal account, Take Profit, Stop Loss, Maximum Trades, and Martingale controls.',
+            'Choose a READY Rise/Fall signal from AI Signals. The signal’s one-minute candle analysis locks the direction and volatility market. Within one one-minute candle, the bot waits for exactly FFFR ticks to enter Rise or RRRF ticks to enter Fall, then continues in that direction within the configured risk limits.',
         market: 'Locked to the selected READY signal',
-        strategy: 'Rise / Fall · FFFR or RRRF · Closed 1-minute candles',
+        strategy: 'Rise / Fall · One-minute READY setup · Tick-confirmed entry',
         params: [
-            { label: 'Entry Rule', value: 'Rise: FFFR · Fall: RRRF' },
+            { label: 'Tick Entry', value: 'Rise: FFFR · Fall: RRRF after READY one-minute setup' },
             { label: 'Signal source', value: 'READY Rise/Fall card in AI Signals' },
             { label: 'Market and direction', value: 'Locked from the selected signal' },
             { label: 'Stake / TP / SL', value: 'Set before each run' },

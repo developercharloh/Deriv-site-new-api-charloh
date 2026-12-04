@@ -382,6 +382,7 @@ describe('Free Bots template catalog', () => {
         const otherBotRow = { message: 'Other bot journal entry', extra: { botTemplateId: 'matches-signal' } };
 
         expect(shouldShowJournalEntryForBot(riseFallRow, 'rise-fall-master')).toBe(true);
+        expect(shouldShowJournalEntryForBot(riseFallRow, 'rise-fall-signals-v1')).toBe(true);
         expect(shouldShowJournalEntryForBot(riseFallRow, 'matches-signal')).toBe(false);
         expect(shouldShowJournalEntryForBot(legacySmartOver2Row, 'rise-fall-master')).toBe(true);
         expect(shouldShowJournalEntryForBot(legacySmartOver2Row, 'smart-over-2')).toBe(true);

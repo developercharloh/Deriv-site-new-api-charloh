@@ -22,6 +22,7 @@ type TExtra = {
     currency?: string;
     profit?: number;
     botTemplateId?: string;
+    riseFallCandleTime?: number;
 };
 
 type TlogSuccess = {
@@ -62,6 +63,7 @@ export interface IJournalStore {
     updateVolatilityScanMessage: (message: string) => void;
     updateSmartOver2AnalysisMessage: (message: string) => void;
     updateEvenOddBeastAnalysisMessage: (message: string) => void;
+    updateRiseFallTickMessage: (message: string, candleTime: number) => void;
     updateEdgingProAnalysisMessage: (message: string) => void;
     updateStatMessage: (
         message: string,
@@ -101,6 +103,7 @@ export default class JournalStore {
             updateVolatilityScanMessage: action.bound,
             updateSmartOver2AnalysisMessage: action.bound,
             updateEvenOddBeastAnalysisMessage: action.bound,
+            updateRiseFallTickMessage: action.bound,
             updateEdgingProAnalysisMessage: action.bound,
             filtered_messages: computed,
             visible_messages: computed,
@@ -410,6 +413,36 @@ export default class JournalStore {
 
         if (existingIndex < 0) {
             this.pushMessage(message, MessageTypes.NOTIFY, 'journal__text');
+            return;
+        }
+
+        const existing = this.unfiltered_messages[existingIndex];
+        const updated = {
+            ...existing,
+            message,
+            time: formatDate(this.getServerTime(), 'HH:mm:ss [GMT]'),
+        };
+        this.unfiltered_messages = [
+            updated,
+            ...this.unfiltered_messages.slice(0, existingIndex),
+            ...this.unfiltered_messages.slice(existingIndex + 1),
+        ];
+    }
+
+    updateRiseFallTickMessage(message: string, candleTime: number) {
+        const existingIndex = this.unfiltered_messages.findIndex(
+            item =>
+                item.message_type === MessageTypes.NOTIFY &&
+                typeof item.message === 'string' &&
+                item.message.startsWith('[Rise/Fall Signals] Tick stream') &&
+                item.extra?.riseFallCandleTime === candleTime
+        );
+
+        if (existingIndex < 0) {
+            this.pushMessage(message, MessageTypes.NOTIFY, 'journal__text', {
+                botTemplateId: 'rise-fall-signals-v1',
+                riseFallCandleTime: candleTime,
+            });
             return;
         }
 

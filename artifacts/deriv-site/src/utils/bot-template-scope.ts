@@ -1,5 +1,9 @@
 const RISE_FALL_MASTER_BOT_SCOPE = 'rise-fall-master';
-const RISE_FALL_MASTER_BOT_IDENTITIES = new Set(['risefallmaster', 'risefallmasterbot']);
+const RISE_FALL_MASTER_BOT_IDENTITIES = new Set([
+    'risefallmaster',
+    'risefallmasterbot',
+    'risefallsignalsv1',
+]);
 const SMART_OVER_2_BOT_SCOPE = 'smart-over-2';
 const EVEN_ODD_STRIKE_EAGLE_BOT_SCOPE = 'even-odd-strike-eagle';
 const EVEN_ODD_BEAST_BOT_SCOPE = 'even-odd-beast';
@@ -66,7 +70,8 @@ export const isRiseFallJournalEntry = (entry: unknown) => {
     return (
         record?.extra?.botTemplateId === RISE_FALL_MASTER_BOT_SCOPE ||
         message.startsWith('INDICATORS | ADX:') ||
-        message.startsWith('[Volatility Scan]')
+        message.startsWith('[Volatility Scan]') ||
+        message.startsWith('[Rise/Fall Signals]')
     );
 };
 
