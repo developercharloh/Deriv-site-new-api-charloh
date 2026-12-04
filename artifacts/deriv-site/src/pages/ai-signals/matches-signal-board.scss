@@ -87,6 +87,7 @@
 }
 
 .match-board__subtitle {
+    display: none;
     margin: 4px 0 0;
     color: #64748b;
     font-size: 10px;
@@ -116,6 +117,7 @@
 }
 
 .match-board__rule {
+    display: none;
     padding: 9px 12px;
     border: 1px solid rgba(100, 116, 139, 0.16);
     border-radius: 9px;

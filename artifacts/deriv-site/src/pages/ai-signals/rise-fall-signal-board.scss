@@ -29,6 +29,7 @@
     }
 
     p {
+        display: none;
         max-width: 430px;
         margin: 4px 0 0;
         color: #b4c2d1;
@@ -136,6 +137,7 @@
 }
 
 .rfs-board__rule {
+    display: none;
     margin: 0;
     padding: 9px 11px;
     border: 1px solid rgba(100, 116, 139, 0.16);
