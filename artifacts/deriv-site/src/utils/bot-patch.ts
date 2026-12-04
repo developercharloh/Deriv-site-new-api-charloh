@@ -438,6 +438,7 @@ export function configureRiseFallSignalsBotXml(doc: Document, side: string, maxT
     setField('eob_trade_type', 'TRADETYPE_LIST', 'callput');
     setField('eob_contract_type', 'TYPE_LIST', contract);
     setField('eob_candle_interval', 'CANDLEINTERVAL_LIST', '60');
+    setField('eob_trade_options', 'DURATIONTYPE_LIST', 's');
     setField('eob_even_signal', 'SIDE', selectedSide);
     setField('eob_purchase_even', 'PURCHASE_LIST', contract);
     setField('eob_max_trades_value', 'NUM', String(maxTrades));
@@ -1104,8 +1105,8 @@ const updateSignalDropdown = (
 };
 
 /**
- * Signal templates only use fixed synthetic-index digit contracts and tick
- * duration. Restore their already-patched choices synchronously so Save & Run
+ * Signal templates use fixed synthetic-index contracts and configured
+ * durations. Restore their already-patched choices synchronously so Save & Run
  * does not wait for remote dropdown hydration. The XML import guard remains
  * active independently to protect required Blockly roots from late events.
  */
@@ -1391,7 +1392,7 @@ export async function restoreRiseFallSignalsWorkspace(
         TRADETYPECAT_LIST: ['callput'],
         TRADETYPE_LIST: ['callput'],
         TYPE_LIST: [contract],
-        DURATIONTYPE_LIST: ['t'],
+        DURATIONTYPE_LIST: ['s'],
         PURCHASE_LIST: [contract],
     };
     restoreSignalBotDropdowns(workspace, expectedSelections, 'callput');
@@ -1405,7 +1406,7 @@ export async function restoreRiseFallSignalsWorkspace(
         ['trade_definition_tradetype', 'TRADETYPECAT_LIST', 'callput'],
         ['trade_definition_tradetype', 'TRADETYPE_LIST', 'callput'],
         ['trade_definition_contracttype', 'TYPE_LIST', contract],
-        ['trade_definition_tradeoptions', 'DURATIONTYPE_LIST', 't'],
+        ['trade_definition_tradeoptions', 'DURATIONTYPE_LIST', 's'],
     ];
     for (const [blockType, fieldName, expected] of requiredFields) {
         if (getBlock(blockType)?.getFieldValue(fieldName) !== expected) {

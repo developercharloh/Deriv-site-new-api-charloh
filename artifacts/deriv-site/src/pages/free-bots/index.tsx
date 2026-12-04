@@ -158,7 +158,7 @@ const BOTS: BotConfig[] = [
             { label: 'Stake / TP / SL', value: 'Set before each run' },
             { label: 'Maximum Trades', value: 'Set before each run' },
             { label: 'Martingale', value: 'Set before each run · resets after a win' },
-            { label: 'Contract duration', value: '1 Tick' },
+            { label: 'Contract duration', value: '1 Second' },
         ],
         gradient: 'linear-gradient(135deg, #09271f 0%, #075e49 48%, #22c55e 100%)',
     },

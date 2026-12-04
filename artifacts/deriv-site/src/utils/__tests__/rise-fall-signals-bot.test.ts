@@ -34,6 +34,12 @@ describe('Rise fall Signals bot V1 XML setup', () => {
         expect(readField(doc, 'eob_trade_type', 'TRADETYPE_LIST')).toBe('callput');
         expect(readField(doc, 'eob_contract_type', 'TYPE_LIST')).toBe(contract);
         expect(readField(doc, 'eob_candle_interval', 'CANDLEINTERVAL_LIST')).toBe('60');
+        expect(readField(doc, 'eob_trade_options', 'DURATIONTYPE_LIST')).toBe('s');
+        expect(
+            doc.querySelector(
+                'block[id="eob_trade_options"] value[name="DURATION"] shadow field[name="NUM"]'
+            )?.textContent
+        ).toBe('1');
         expect(readField(doc, 'eob_max_trades_value', 'NUM')).toBe('23');
         expect(gate?.getAttribute('type')).toBe('rise_fall_signals_entry_gate');
         expect(readField(doc, 'eob_even_signal', 'SIDE')).toBe(side);

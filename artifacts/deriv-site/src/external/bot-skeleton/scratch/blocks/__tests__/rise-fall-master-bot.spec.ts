@@ -1030,10 +1030,15 @@ describe('Blockly bot template imports', () => {
                     TRADETYPECAT_LIST: ['callput'],
                     TRADETYPE_LIST: ['callput'],
                     TYPE_LIST: [contract],
-                    DURATIONTYPE_LIST: ['t'],
+                    DURATIONTYPE_LIST: ['s'],
                     PURCHASE_LIST: [contract],
                 },
             );
+
+            const durationBlock = workspace.getAllBlocks(true)
+                .find(block => block.type === 'trade_definition_tradeoptions');
+            expect(durationBlock?.getFieldValue('DURATIONTYPE_LIST')).toBe('s');
+            expect(durationBlock?.getInputTargetBlock('DURATION')?.getFieldValue('NUM')).toBe(1);
 
             javascriptGenerator.init(workspace);
             const generated = javascriptGenerator.blockToCode(
