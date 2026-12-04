@@ -26,3 +26,9 @@ For responsive UI work, a passing build and matching live HTML fingerprint only 
 **Why:** The Alpha Scan build was current while its live mobile layout still differed materially from the supplied reference because the small-screen rules stacked and shrank controls.
 
 **How to apply:** Treat layout screenshots as a separate acceptance check from build, regression, and HTTP verification. Do not infer visual correctness from asset hashes.
+
+The published Deriv frontend evaluates market signals in the browser, while Replit deployment telemetry is scoped to the API service. API health and logs cannot establish whether the browser's Deriv candle feed is fresh or which indicator is blocking a signal.
+
+**Why:** Production telemetry for the API contained no browser feed status, candle timestamps, indicator values, or Strategy 2 check results.
+
+**How to apply:** For signal-generation reports, expose client-side feed freshness, warm-up state, current indicator values, and per-check pass/fail in the live UI; do not infer signal readiness from API health alone.

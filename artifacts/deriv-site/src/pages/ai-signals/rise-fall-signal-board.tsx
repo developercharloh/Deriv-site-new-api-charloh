@@ -42,6 +42,7 @@ import {
     RISE_FALL_2_MACD_FAST_PERIOD,
     RISE_FALL_2_MACD_SIGNAL_PERIOD,
     RISE_FALL_2_MACD_SLOW_PERIOD,
+    type RiseFallStrategy2Checks,
     type RiseFallStrategy2Analysis,
 } from './rise-fall-strategy-2';
 import './rise-fall-signal-board.scss';
@@ -106,6 +107,13 @@ const formatPrice = (value: number | null): string =>
 
 const formatIndicator = (value: number | null, digits = 2): string =>
     value === null || !Number.isFinite(value) ? '—' : value.toFixed(digits);
+
+const STRATEGY_2_CHECK_LABELS: Record<keyof RiseFallStrategy2Checks, string> = {
+    chaikinVolatility: 'CV',
+    kst: 'KST',
+    connorsRsi: 'CRSI',
+    macd: 'MACD',
+};
 
 const candleCloseCountdown = (serverEpoch: number | null): number | null => {
     if (serverEpoch === null || !Number.isFinite(serverEpoch)) return null;
@@ -590,15 +598,85 @@ export function RiseFallSignalBoard({
                     );
                 })}
                 {displaySignals.length === 0 && (
-                    <p className='rfs-board__empty' role='status'>
-                        {maintenanceActive
-                            ? 'Waiting for Deriv market data to resume.'
-                            : !active
-                                ? 'Scanner paused. Resume to watch for a complete five-indicator setup.'
-                                : liveCount === 0
-                                    ? 'Connecting to Deriv and loading one-minute candles…'
-                                : `No READY signals right now. All ${selectedStrategy === '1' ? 'five' : 'four'} indicator checks must pass on the same live candle.`}
-                    </p>
+                    <>
+                        <p className='rfs-board__empty' role='status'>
+                            {maintenanceActive
+                                ? 'Waiting for Deriv market data to resume.'
+                                : !active
+                                    ? 'Scanner paused. Resume to watch for a complete five-indicator setup.'
+                                    : liveCount === 0
+                                        ? 'Connecting to Deriv and loading one-minute candles…'
+                                    : selectedStrategy === '2'
+                                        ? 'No READY signals right now. Current feed status, indicator values, and pass/fail checks are shown for each market below.'
+                                        : 'No READY signals right now. All five indicator checks must pass on the same live candle.'}
+                        </p>
+                        {selectedStrategy === '2' && active && !maintenanceActive && (
+                            <div className='rfs-board__diagnostics' data-testid='strategy-2-live-diagnostics' aria-label='Strategy 2 live market checks'>
+                                {markets.map(market => {
+                                    const analysis = market.analysis2;
+                                    const getReason = () => {
+                                        if (!market.feedFresh) {
+                                            if (market.feed.error) return market.feed.error;
+                                            if (market.feed.feedStatus === 'error') return 'Market feed error';
+                                            if (market.feed.feedStatus === 'reconnecting') return 'Reconnecting to market feed';
+                                            return 'Waiting for a fresh market tick';
+                                        }
+                                        if (analysis.reason === 'indicators_warming') {
+                                            return `Warming indicators · ${market.feed.candles.length}/101 candles`;
+                                        }
+                                        if (analysis.reason === 'stale_candle') return 'Waiting for the current candle';
+                                        if (analysis.reason === 'conditions_not_met') return 'No direction passes all four checks';
+                                        if (analysis.reason === 'ready_rise') return 'Rise setup ready';
+                                        if (analysis.reason === 'ready_fall') return 'Fall setup ready';
+                                        return 'Waiting for one-minute candles';
+                                    };
+                                    const metricSummary = [
+                                        `CV ${formatIndicator(analysis.chaikinVolatility, 2)}`,
+                                        `KST gap ${formatIndicator(analysis.kstGap, 2)}`,
+                                        `CRSI ${formatIndicator(analysis.connorsRsi, 1)}`,
+                                        `MACD ${formatIndicator(analysis.macdHistogram, 5)}`,
+                                    ].join(' · ');
+                                    return (
+                                        <article
+                                            className='rfs-board__diagnostic-row'
+                                            key={market.symbol.code}
+                                            data-testid={`strategy-2-diagnostic-${market.symbol.code}`}
+                                        >
+                                            <div className='rfs-board__diagnostic-market'>
+                                                <strong>{market.symbol.short}</strong>
+                                                <span className={`rfs-board__feed-status rfs-board__feed-status--${market.feedFresh ? 'live' : market.feed.feedStatus}`}>
+                                                    {market.feedFresh ? 'Live' : market.feed.feedStatus}
+                                                </span>
+                                                <small>{getReason()}</small>
+                                            </div>
+                                            <div className='rfs-board__diagnostic-results'>
+                                                {(['RISE', 'FALL'] as const).map(side => {
+                                                    const checks = side === 'RISE' ? analysis.riseChecks : analysis.fallChecks;
+                                                    const passed = Object.values(checks).filter(Boolean).length;
+                                                    return (
+                                                        <div className='rfs-board__diagnostic-direction' key={side}>
+                                                            <strong>{side === 'RISE' ? 'Rise' : 'Fall'} {passed}/4</strong>
+                                                            <div>
+                                                                {(Object.keys(STRATEGY_2_CHECK_LABELS) as Array<keyof RiseFallStrategy2Checks>).map(key => (
+                                                                    <span
+                                                                        className={`rfs-board__diagnostic-check${checks[key] ? ' rfs-board__diagnostic-check--pass' : ''}`}
+                                                                        key={key}
+                                                                    >
+                                                                        {STRATEGY_2_CHECK_LABELS[key]} {checks[key] ? '✓' : '—'}
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                                <small>{metricSummary}</small>
+                                            </div>
+                                        </article>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </>
                 )}
             </div>
         </section>
