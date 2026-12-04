@@ -481,13 +481,18 @@
 @media (max-width: 420px) {
     .rfs-board__heading {
         align-items: flex-start;
+        flex-wrap: wrap;
+        padding: 11px 12px;
 
         p { max-width: 210px; }
     }
 
     .rfs-board__heading-actions {
-        align-items: flex-end;
-        flex-direction: column;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        flex-direction: row;
+        flex-wrap: wrap;
     }
 
     .rfs-board__check {

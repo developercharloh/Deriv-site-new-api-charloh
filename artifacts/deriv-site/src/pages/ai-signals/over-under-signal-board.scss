@@ -395,6 +395,20 @@
 }
 
 @media (max-width: 520px) {
+    .ou-board__heading {
+        align-items: flex-start;
+        flex-wrap: wrap;
+        padding: 11px 12px;
+    }
+    .ou-board__heading > div:first-child {
+        flex: 1 1 180px;
+        min-width: 0;
+    }
+    .ou-board__heading-actions {
+        flex: 0 0 auto;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
     .ou-board__market { padding: 10px; }
     .ou-board__chart { height: 112px; }
 }

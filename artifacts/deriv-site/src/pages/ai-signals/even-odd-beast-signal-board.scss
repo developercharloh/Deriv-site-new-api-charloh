@@ -377,7 +377,21 @@
 }
 
 @media (max-width: 540px) {
-    .eob-board__heading { align-items: flex-start; }
-    .eob-board__heading-actions { flex-direction: column; align-items: flex-end; }
+    .eob-board__heading {
+        align-items: flex-start;
+        flex-wrap: wrap;
+        padding: 11px 12px;
+    }
+    .eob-board__heading > div:first-child {
+        flex: 1 1 190px;
+        min-width: 0;
+    }
+    .eob-board__heading-actions {
+        flex: 0 0 auto;
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
     .eob-board__interval { font-size: 8px; }
 }
