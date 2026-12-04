@@ -89,6 +89,7 @@ type TEvenOddBeastAnalysis =
           selectedSide?: 'EVEN' | 'ODD' | null;
           entryPattern?: string;
           entryPatternReady?: boolean;
+          entryPointLatched?: boolean;
           completedRunCount?: number;
       });
 
@@ -1394,10 +1395,15 @@ export default class RunPanelStore {
                 waiting_for_parity_confirmation: `waiting for ${parityPattern} confirmation`,
                 ready_even_after_parity_confirmation: 'parity entry confirmed',
                 ready_odd_after_parity_confirmation: 'parity entry confirmed',
+                ready_even_continuous: 'continuous entry after parity confirmation',
+                ready_odd_continuous: 'continuous entry after parity confirmation',
             };
             const resultLabel = analysis.result
                 ? `READY TO BUY ${sideLabel}`
                 : `WAIT · ${reasonLabels[analysis.reason] || analysis.reason}`;
+            const parityStatus = analysis.entryPointLatched
+                ? `${parityPattern} locked for continuous entries`
+                : `${parityPattern} ${analysis.entryPatternReady ? 'confirmed' : 'pending'}`;
             const rsiLabel = Number.isFinite(analysis.rsi) ? analysis.rsi : 'waiting';
             const message =
                 `[Even Odd Strategy 2] Status · ${analysis.market || 'N/A'} · ${sideLabel} · ` +
@@ -1405,7 +1411,7 @@ export default class RunPanelStore {
                 `bands ${analysis.bandIsSlender ? 'slender' : 'not slender'} · ` +
                 `RSI ${rsiLabel} (${analysis.rsiZone || 'outside allowed zones'}) · ` +
                 `MACD ${analysis.macdTrend} (${analysis.macdHistogram ?? 'waiting'}) · ` +
-                `${parityPattern} ${analysis.entryPatternReady ? 'confirmed' : 'pending'} · ` +
+                `${parityStatus} · ` +
                 `entries ${analysis.completedRunCount ?? 0}/${analysis.runCap} · ${resultLabel}`;
             this.root_store.journal.updateEvenOddBeastAnalysisMessage(message);
             return;

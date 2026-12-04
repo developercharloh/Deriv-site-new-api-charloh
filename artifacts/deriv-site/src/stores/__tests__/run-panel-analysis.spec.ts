@@ -438,6 +438,7 @@ describe('Binary Matrix analysis observer integration', () => {
             macdTrend: 'RISING',
             entryPattern: 'OOE',
             entryPatternReady: true,
+            entryPointLatched: true,
             completedRunCount: 1,
             runCap: 10,
             reason: 'ready_even_after_parity_confirmation',
@@ -450,7 +451,7 @@ describe('Binary Matrix analysis observer integration', () => {
             expect.stringContaining('[Even Odd Strategy 2] Status · 1HZ25V · EVEN')
         );
         expect(journal.updateEvenOddBeastAnalysisMessage).toHaveBeenCalledWith(
-            expect.stringContaining('OOE confirmed')
+            expect.stringContaining('OOE locked for continuous entries')
         );
         expect(journal.updateEvenOddBeastAnalysisMessage).toHaveBeenCalledWith(
             expect.stringContaining('READY TO BUY EVEN')

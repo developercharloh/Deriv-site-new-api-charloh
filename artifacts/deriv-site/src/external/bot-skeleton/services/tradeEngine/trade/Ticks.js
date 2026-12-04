@@ -264,6 +264,7 @@ export default Engine =>
             this.evenOddStrategy2RunCount = 0;
             this.evenOddStrategy2Parity = null;
             this.evenOddStrategy2ParityCount = 0;
+            this.evenOddStrategy2ContinuousSide = null;
             this.evenOddStrategy2LastObservedTick = null;
             this.evenOddStrategy2LastPurchaseTick = null;
             this.evenOddStrategy2LastJournalSignature = null;
@@ -1978,6 +1979,7 @@ export default Engine =>
                 this.evenOddStrategy2RunCount = 0;
                 this.evenOddStrategy2Parity = null;
                 this.evenOddStrategy2ParityCount = 0;
+                this.evenOddStrategy2ContinuousSide = null;
                 this.evenOddStrategy2LastPurchaseTick = null;
             }
 
@@ -2029,34 +2031,54 @@ export default Engine =>
                 this.evenOddStrategy2RunCount = 0;
                 this.evenOddStrategy2Parity = null;
                 this.evenOddStrategy2ParityCount = 0;
+                this.evenOddStrategy2ContinuousSide = null;
             }
 
             const setupIsActive = selectedSide === 'EVEN'
                 ? analysis.evenConditions
                 : analysis.oddConditions;
+            if (
+                this.evenOddStrategy2ContinuousSide &&
+                this.evenOddStrategy2ContinuousSide !== selectedSide
+            ) {
+                this.evenOddStrategy2ContinuousSide = null;
+                this.evenOddStrategy2Parity = null;
+                this.evenOddStrategy2ParityCount = 0;
+            }
             const maxRuns = analysis.runCap;
             let reason = analysis.reason;
             let result = false;
-            let entryPatternReady = false;
+            let entryPatternReady = this.evenOddStrategy2ContinuousSide === selectedSide;
 
             if (!analysis.rsiZone || maxRuns < 1) {
                 this.evenOddStrategy2Parity = null;
                 this.evenOddStrategy2ParityCount = 0;
+                this.evenOddStrategy2ContinuousSide = null;
+                entryPatternReady = false;
                 reason = 'rsi_out_of_range';
             } else if (!setupIsActive) {
                 this.evenOddStrategy2Parity = null;
                 this.evenOddStrategy2ParityCount = 0;
+                this.evenOddStrategy2ContinuousSide = null;
+                entryPatternReady = false;
                 reason = 'indicator_conditions_not_met';
             } else if (this.evenOddStrategy2RunCount >= maxRuns) {
                 this.evenOddStrategy2Parity = null;
                 this.evenOddStrategy2ParityCount = 0;
                 reason = 'rsi_run_cap_reached';
             } else if ((this.getActiveContractIds?.() || []).length > 0) {
-                this.evenOddStrategy2Parity = null;
-                this.evenOddStrategy2ParityCount = 0;
+                if (!entryPatternReady) {
+                    this.evenOddStrategy2Parity = null;
+                    this.evenOddStrategy2ParityCount = 0;
+                }
                 reason = 'contract_still_open';
             } else if (this.evenOddStrategy2LastPurchaseTick === tick) {
                 reason = 'already_purchased_on_this_tick';
+            } else if (entryPatternReady) {
+                result = true;
+                this.evenOddStrategy2RunCount += 1;
+                this.evenOddStrategy2LastPurchaseTick = tick;
+                reason = `ready_${selectedSide.toLowerCase()}_continuous`;
             } else {
                 const precision = Number(this.getPipSize());
                 const quote = Number(tick.quote);
@@ -2080,6 +2102,8 @@ export default Engine =>
                             reason = 'rsi_run_cap_reached';
                         } else {
                             result = true;
+                            this.evenOddStrategy2ContinuousSide = selectedSide;
+                            entryPatternReady = true;
                             this.evenOddStrategy2RunCount += 1;
                             this.evenOddStrategy2LastPurchaseTick = tick;
                             reason = `ready_${selectedSide.toLowerCase()}_after_parity_confirmation`;
@@ -2113,6 +2137,7 @@ export default Engine =>
                     selectedSide,
                     entryPattern: selectedSide === 'EVEN' ? 'OOE' : 'EEO',
                     entryPatternReady,
+                    entryPointLatched: this.evenOddStrategy2ContinuousSide === selectedSide,
                     completedRunCount: this.evenOddStrategy2RunCount,
                     runCap: maxRuns,
                     reason,
