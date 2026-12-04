@@ -2436,7 +2436,7 @@ const AiSignalsPage: React.FC = () => {
 
             {selectedRiseFallSignal && (
                 <RiseFallSignalsConfig
-                    key={`${selectedRiseFallSignal.symbol.code}:${selectedRiseFallSignal.side}:${selectedRiseFallSignal.candleTime}`}
+                    key={`${selectedRiseFallSignal.strategy}:${selectedRiseFallSignal.symbol.code}:${selectedRiseFallSignal.side}:${selectedRiseFallSignal.candleTime}`}
                     selection={selectedRiseFallSignal}
                     loading={riseFallSignalsSaving}
                     error={riseFallSignalsError}

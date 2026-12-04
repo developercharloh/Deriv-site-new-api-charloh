@@ -25,12 +25,41 @@ import {
     RISE_FALL_STOCH_PERIOD,
     shouldRetainRiseFallSignal,
     type RiseFallAnalysis,
-    type RiseFallLockedSignal,
     type RiseFallSide,
 } from './rise-fall-strategy';
+import {
+    analyzeRiseFallStrategy2Candles,
+    RISE_FALL_2_CHAIKIN_RANGE_PERIOD,
+    RISE_FALL_2_CHAIKIN_ROC_PERIOD,
+    RISE_FALL_2_CHAIKIN_SMOOTHING_PERIOD,
+    RISE_FALL_2_CONNORS_PRICE_RSI_PERIOD,
+    RISE_FALL_2_CONNORS_RANK_PERIOD,
+    RISE_FALL_2_CONNORS_STREAK_RSI_PERIOD,
+    RISE_FALL_2_KST_MIN_GAP,
+    RISE_FALL_2_KST_ROC_PERIODS,
+    RISE_FALL_2_KST_SIGNAL_PERIOD,
+    RISE_FALL_2_KST_SMOOTHING_PERIODS,
+    RISE_FALL_2_MACD_FAST_PERIOD,
+    RISE_FALL_2_MACD_SIGNAL_PERIOD,
+    RISE_FALL_2_MACD_SLOW_PERIOD,
+    type RiseFallStrategy2Analysis,
+} from './rise-fall-strategy-2';
 import './rise-fall-signal-board.scss';
 
 const LIVE_TICK_MAX_AGE_MS = 2_500;
+type RiseFallStrategyId = '1' | '2';
+type RiseFallBoardAnalysis = RiseFallAnalysis | RiseFallStrategy2Analysis;
+
+interface LockedRiseFallSignal {
+    strategy: RiseFallStrategyId;
+    symbolCode: string;
+    symbolLabel: string;
+    side: RiseFallSide;
+    candleTime: number;
+    lockedAt: number;
+    analysis: RiseFallBoardAnalysis;
+    candles: Candle[];
+}
 
 interface MarketFeed {
     candles: Candle[];
@@ -51,6 +80,7 @@ export interface RiseFallSignalSelection {
     symbol: typeof DERIV_VOLATILITIES[number];
     side: RiseFallSide;
     candleTime: number;
+    strategy: RiseFallStrategyId;
 }
 
 const makeInitialFeeds = (): Record<string, MarketFeed> => Object.fromEntries(
@@ -92,19 +122,20 @@ const formatCountdown = (seconds: number | null): string => {
 function MiniCandleChart({
     candles,
     symbolLabel,
+    showHma,
 }: {
     candles: Candle[];
     symbolLabel: string;
+    showHma: boolean;
 }) {
     const visible = candles.slice(-36);
     if (!visible.length) {
         return <div className='rfs-board__chart rfs-board__chart--empty'>Waiting for one-minute candle history…</div>;
     }
 
-    const hmaSeries = calculateHullMovingAverageSeries(
-        candles.map(candle => candle.close),
-        RISE_FALL_HMA_PERIOD,
-    );
+    const hmaSeries = showHma
+        ? calculateHullMovingAverageSeries(candles.map(candle => candle.close), RISE_FALL_HMA_PERIOD)
+        : [];
     const visibleHma = hmaSeries.slice(-visible.length);
     const hmaValues = visibleHma.filter((value): value is number => value !== null);
     const prices = [
@@ -131,7 +162,7 @@ function MiniCandleChart({
             className='rfs-board__chart'
             viewBox={`0 0 ${width} ${height}`}
             role='img'
-            aria-label={`${symbolLabel} one-minute candles with HMA 9`}
+            aria-label={`${symbolLabel} one-minute candles${showHma ? ' with HMA 9' : ''}`}
         >
             <line x1='0' x2={width} y1={bottom + 4} y2={bottom + 4} className='rfs-board__chart-divider' />
             {visible.map((candle, index) => {
@@ -158,8 +189,10 @@ function MiniCandleChart({
                     </g>
                 );
             })}
-            {hmaPath && <path d={hmaPath} className='rfs-board__hma-line' />}
-            <text x='4' y='108' className='rfs-board__chart-label'>1m candles · HMA 9 · {visible.length} bars</text>
+            {showHma && hmaPath && <path d={hmaPath} className='rfs-board__hma-line' />}
+            <text x='4' y='108' className='rfs-board__chart-label'>
+                1m candles{showHma ? ' · HMA 9' : ''} · {visible.length} bars
+            </text>
         </svg>
     );
 }
@@ -197,6 +230,33 @@ function getLockedChecks(analysis: RiseFallAnalysis, side: RiseFallSide) {
     ];
 }
 
+function getStrategy2LockedChecks(analysis: RiseFallStrategy2Analysis, side: RiseFallSide) {
+    const checks = side === 'RISE' ? analysis.riseChecks : analysis.fallChecks;
+    const gap = analysis.kstGap;
+    return [
+        {
+            label: `Chaikin Volatility ${RISE_FALL_2_CHAIKIN_RANGE_PERIOD}/${RISE_FALL_2_CHAIKIN_ROC_PERIOD}/${RISE_FALL_2_CHAIKIN_SMOOTHING_PERIOD}`,
+            detail: `${formatIndicator(analysis.chaikinVolatility, 3)} ${side === 'RISE' ? '> 0' : '< 0'}`,
+            pass: checks.chaikinVolatility,
+        },
+        {
+            label: `KST ${[...RISE_FALL_2_KST_ROC_PERIODS, ...RISE_FALL_2_KST_SMOOTHING_PERIODS, RISE_FALL_2_KST_SIGNAL_PERIOD].join('/')}`,
+            detail: `KST ${formatIndicator(analysis.kst, 3)} · signal ${formatIndicator(analysis.kstSignal, 3)} · gap ${gap === null ? '—' : `${formatIndicator(Math.abs(gap), 3)} points`}`,
+            pass: checks.kst,
+        },
+        {
+            label: `Connors RSI ${RISE_FALL_2_CONNORS_PRICE_RSI_PERIOD}/${RISE_FALL_2_CONNORS_STREAK_RSI_PERIOD}/${RISE_FALL_2_CONNORS_RANK_PERIOD}`,
+            detail: `${formatIndicator(analysis.connorsRsi)} ${side === 'RISE' ? '> 50' : '< 50'}`,
+            pass: checks.connorsRsi,
+        },
+        {
+            label: `MACD ${RISE_FALL_2_MACD_FAST_PERIOD}/${RISE_FALL_2_MACD_SLOW_PERIOD}/${RISE_FALL_2_MACD_SIGNAL_PERIOD}`,
+            detail: `${analysis.macdHistogram === null ? '—' : analysis.macdHistogram.toPrecision(4)} · ${side === 'RISE' ? 'dark green only (positive and rising)' : 'dark red only (negative and falling)'}`,
+            pass: checks.macd,
+        },
+    ];
+}
+
 export function RiseFallSignalBoard({
     active,
     onToggle,
@@ -204,7 +264,8 @@ export function RiseFallSignalBoard({
     onSelectSignal,
 }: RiseFallSignalBoardProps) {
     const [feeds, setFeeds] = useState<Record<string, MarketFeed>>(makeInitialFeeds);
-    const [lockedSignals, setLockedSignals] = useState<Record<string, RiseFallLockedSignal>>({});
+    const [selectedStrategy, setSelectedStrategy] = useState<RiseFallStrategyId>('1');
+    const [lockedSignals, setLockedSignals] = useState<Record<string, LockedRiseFallSignal>>({});
     const [clockNow, setClockNow] = useState(Date.now());
     const { connectionStatus } = useApiBase();
     const api = api_base.api as unknown as MatchesCandleApi | null;
@@ -301,7 +362,11 @@ export function RiseFallSignalBoard({
             feedFresh,
             currentCandleTime,
             serverNow,
-            analysis: analyzeRiseFallCandles({
+            analysis1: analyzeRiseFallCandles({
+                candles: feed.candles,
+                expectedCandleTime,
+            }),
+            analysis2: analyzeRiseFallStrategy2Candles({
                 candles: feed.candles,
                 expectedCandleTime,
             }),
@@ -318,38 +383,43 @@ export function RiseFallSignalBoard({
 
             for (const market of markets) {
                 const code = market.symbol.code;
-                const currentLock = previous[code];
-                if (currentLock && shouldRetainRiseFallSignal({
-                    signalCandleTime: currentLock.candleTime,
-                    currentCandleTime: market.currentCandleTime,
-                    feedFresh: market.feedFresh && !maintenanceActive,
-                })) continue;
+                for (const strategy of ['1', '2'] as const) {
+                    const key = `${strategy}:${code}`;
+                    const analysis = strategy === '1' ? market.analysis1 : market.analysis2;
+                    const currentLock = previous[key];
+                    if (currentLock && shouldRetainRiseFallSignal({
+                        signalCandleTime: currentLock.candleTime,
+                        currentCandleTime: market.currentCandleTime,
+                        feedFresh: market.feedFresh && !maintenanceActive,
+                    })) continue;
 
-                if (currentLock) delete mutable()[code];
+                    if (currentLock) delete mutable()[key];
 
-                if (
-                    maintenanceActive ||
-                    !market.feedFresh ||
-                    market.analysis.candleTime === null ||
-                    (market.analysis.signal !== 'RISE' && market.analysis.signal !== 'FALL')
-                ) continue;
+                    if (
+                        maintenanceActive ||
+                        !market.feedFresh ||
+                        analysis.candleTime === null ||
+                        (analysis.signal !== 'RISE' && analysis.signal !== 'FALL')
+                    ) continue;
 
-                mutable()[code] = {
-                    symbolCode: code,
-                    symbolLabel: market.symbol.label,
-                    side: market.analysis.signal,
-                    candleTime: market.analysis.candleTime,
-                    lockedAt: clockNow,
-                    analysis: market.analysis,
-                    candles: market.feed.candles,
-                };
+                    mutable()[key] = {
+                        strategy,
+                        symbolCode: code,
+                        symbolLabel: market.symbol.label,
+                        side: analysis.signal,
+                        candleTime: analysis.candleTime,
+                        lockedAt: clockNow,
+                        analysis,
+                        candles: market.feed.candles,
+                    };
+                }
             }
             return next;
         });
     }, [clockNow, maintenanceActive, markets]);
 
     const displaySignals = useMemo(() => markets.flatMap(market => {
-        const locked = lockedSignals[market.symbol.code];
+        const locked = lockedSignals[`${selectedStrategy}:${market.symbol.code}`];
         if (
             !locked ||
             !market.feedFresh ||
@@ -365,7 +435,7 @@ export function RiseFallSignalBoard({
             locked,
             serverNow: market.serverNow,
         }];
-    }), [lockedSignals, maintenanceActive, markets]);
+    }), [lockedSignals, maintenanceActive, markets, selectedStrategy]);
 
     const liveCount = markets.filter(market => market.feedFresh).length;
     const connectionLabel = maintenanceActive
@@ -381,16 +451,35 @@ export function RiseFallSignalBoard({
                         : 'Waiting for one-minute candle updates';
 
     return (
-        <section className='rfs-board' aria-label='Rise/Fall Strategy 1 volatility signals'>
+        <section className='rfs-board' aria-label={`Rise/Fall Strategy ${selectedStrategy} volatility signals`}>
             <div className='rfs-board__heading'>
                 <div>
-                    <h2>Rise / Fall · Strategy 1</h2>
-                    <p>
-                        One-minute Deriv candles · HMA {RISE_FALL_HMA_PERIOD} · Stoch RSI {RISE_FALL_RSI_PERIOD}/{RISE_FALL_STOCH_PERIOD}/{RISE_FALL_STOCH_K_SMOOTHING}/{RISE_FALL_STOCH_D_SMOOTHING}
-                        {' '}· Aroon {RISE_FALL_AROON_PERIOD} · Advance/Decline {RISE_FALL_AD_LENGTH} · MACD {RISE_FALL_MACD_FAST_PERIOD}/{RISE_FALL_MACD_SLOW_PERIOD}/{RISE_FALL_MACD_SIGNAL_PERIOD}
-                    </p>
+                    <h2>Rise / Fall · Strategy {selectedStrategy}</h2>
+                    {selectedStrategy === '1' ? (
+                        <p>
+                            One-minute Deriv candles · HMA {RISE_FALL_HMA_PERIOD} · Stoch RSI {RISE_FALL_RSI_PERIOD}/{RISE_FALL_STOCH_PERIOD}/{RISE_FALL_STOCH_K_SMOOTHING}/{RISE_FALL_STOCH_D_SMOOTHING}
+                            {' '}· Aroon {RISE_FALL_AROON_PERIOD} · Advance/Decline {RISE_FALL_AD_LENGTH} · MACD {RISE_FALL_MACD_FAST_PERIOD}/{RISE_FALL_MACD_SLOW_PERIOD}/{RISE_FALL_MACD_SIGNAL_PERIOD}
+                        </p>
+                    ) : (
+                        <p>
+                            One-minute Deriv candles · Chaikin Volatility 10/10/4 · KST 10/15/20/30 + 10/10/10/15 + signal 9
+                            {' '}· Connors RSI 2/3/100 · MACD 12/26/9
+                        </p>
+                    )}
                 </div>
                 <div className='rfs-board__heading-actions'>
+                    <label className='rfs-board__strategy-select'>
+                        <span>Strategy</span>
+                        <select
+                            aria-label='Choose Rise/Fall signal strategy'
+                            data-testid='select-rise-fall-strategy'
+                            value={selectedStrategy}
+                            onChange={event => setSelectedStrategy(event.target.value as RiseFallStrategyId)}
+                        >
+                            <option value='1'>Strategy 1</option>
+                            <option value='2'>Strategy 2</option>
+                        </select>
+                    </label>
                     <span className='rfs-board__interval'>1-MINUTE CANDLES</span>
                     <button
                         type='button'
@@ -411,11 +500,16 @@ export function RiseFallSignalBoard({
             </div>
 
             <div className='rfs-board__rule'>
-                Rise: close above HMA, Stoch RSI K above D, Aroon Up above 70 and Down below 30,
-                Advance/Decline above 2, and MACD histogram positive and increasing. Fall uses the inverse
-                direction checks, Advance/Decline below 2, and a negative, decreasing MACD histogram.
-                A qualifying signal locks to its market and candle until that one-minute candle closes. It is not
-                traded automatically. Choose “Load signal” on a READY card to set the market and direction for
+                {selectedStrategy === '1'
+                    ? <>Rise: close above HMA, Stoch RSI K above D, Aroon Up above 70 and Down below 30,
+                        Advance/Decline above 2, and MACD histogram positive and increasing. Fall uses the inverse
+                        direction checks, Advance/Decline below 2, and a negative, decreasing MACD histogram.</>
+                    : <>Rise: Chaikin Volatility above zero, KST above its signal line by more than 4 points,
+                        Connors RSI above 50, and a positive, rising MACD histogram. Fall: Chaikin Volatility below
+                        zero, KST signal above KST by more than 4 points, Connors RSI below 50, and a negative,
+                        falling MACD histogram.</>}
+                {' '}A qualifying signal locks to its market and candle until that one-minute candle closes. It is
+                not traded automatically. Choose “Load signal” on a READY card to set the market and direction for
                 Rise fall Signals bot V1.
             </div>
 
@@ -427,12 +521,15 @@ export function RiseFallSignalBoard({
                         minute: '2-digit',
                         second: '2-digit',
                     });
-                    const checks = getLockedChecks(locked.analysis, locked.side);
+                    const checks = locked.strategy === '1'
+                        ? getLockedChecks(locked.analysis as RiseFallAnalysis, locked.side)
+                        : getStrategy2LockedChecks(locked.analysis as RiseFallStrategy2Analysis, locked.side);
                     return (
                         <article
-                            key={`${symbol.code}:${locked.candleTime}`}
+                            key={`${locked.strategy}:${symbol.code}:${locked.candleTime}`}
                             className={`rfs-board__signal rfs-board__signal--${locked.side.toLowerCase()}`}
                             data-testid={`card-rise-fall-signal-${symbol.code}`}
+                            data-strategy={locked.strategy}
                         >
                             <div className='rfs-board__market-header'>
                                 <div>
@@ -444,7 +541,11 @@ export function RiseFallSignalBoard({
                                 </span>
                             </div>
 
-                            <MiniCandleChart candles={locked.candles} symbolLabel={symbol.label} />
+                            <MiniCandleChart
+                                candles={locked.candles}
+                                symbolLabel={symbol.label}
+                                showHma={locked.strategy === '1'}
+                            />
 
                             <div className='rfs-board__locked-banner'>
                                 <span className='rfs-board__locked-icon' aria-hidden='true'>●</span>
@@ -477,6 +578,7 @@ export function RiseFallSignalBoard({
                                         symbol,
                                         side: locked.side,
                                         candleTime: locked.candleTime,
+                                        strategy: locked.strategy,
                                     })}
                                 >
                                     Load signal
@@ -495,7 +597,7 @@ export function RiseFallSignalBoard({
                                 ? 'Scanner paused. Resume to watch for a complete five-indicator setup.'
                                 : liveCount === 0
                                     ? 'Connecting to Deriv and loading one-minute candles…'
-                                    : 'No READY signals right now. All five indicator checks must pass on the same live candle.'}
+                                : `No READY signals right now. All ${selectedStrategy === '1' ? 'five' : 'four'} indicator checks must pass on the same live candle.`}
                     </p>
                 )}
             </div>

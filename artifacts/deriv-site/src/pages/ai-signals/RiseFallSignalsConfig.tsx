@@ -107,7 +107,9 @@ export function RiseFallSignalsConfig({ selection, loading, error, onClose, onSa
                 onClick={event => event.stopPropagation()}
             >
                 <header className='ai-runcfg__header'>
-                    <span id='rise-fall-config-title'>Rise fall Signals bot V1</span>
+                    <span id='rise-fall-config-title'>
+                        Rise fall Signals bot V1 · Strategy {selection.strategy}
+                    </span>
                     <button
                         type='button'
                         className='ai-runcfg__close'
@@ -121,7 +123,7 @@ export function RiseFallSignalsConfig({ selection, loading, error, onClose, onSa
                 </header>
 
                 <div className='ai-runcfg__sub' data-testid='text-rise-fall-locked-signal'>
-                    Locked signal: <strong>{selection.side}</strong> on{' '}
+                    Strategy {selection.strategy} locked signal: <strong>{selection.side}</strong> on{' '}
                     <strong>{selection.symbol.label}</strong> ({selection.symbol.code}). Direction and market
                     cannot be changed here.
                 </div>
