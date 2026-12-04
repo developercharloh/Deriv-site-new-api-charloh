@@ -83,4 +83,34 @@ describe('Even Odd Strategy 2 bot entry', () => {
         expect(engine.evenOddStrategy2RunZone).toBe('60-70');
         expect(engine.evenOddStrategy2RunCount).toBe(0);
     });
+
+    it('does not authorize a pending entry after the bot has been stopped', async () => {
+        const analyze = jest.spyOn(strategy2, 'analyzeEvenOddStrategy2Candles')
+            .mockImplementation(() => makeReadyAnalysis() as any);
+        let resolveCandles: (candles: unknown[]) => void = () => undefined;
+        const candleRequest = new Promise<unknown[]>(resolve => {
+            resolveCandles = resolve;
+        });
+        const Engine = Ticks(BaseEngine as any);
+        const engine: any = new Engine();
+        let epoch = 960;
+        const request = jest.fn(() => candleRequest);
+        engine.symbol = '1HZ25V';
+        engine.latestTick = { epoch, quote: '100.01' };
+        engine.$scope = { stopped: false, ticksService: { request } };
+        engine.getPurchaseConditionTick = jest.fn(() => epoch);
+        engine.getPipSize = jest.fn(() => 2);
+        engine.getActiveContractIds = jest.fn(() => []);
+
+        const pendingEntry = engine.getEvenOddBeastSignal('EVEN', 'STRATEGY_2');
+        await Promise.resolve();
+        expect(request).toHaveBeenCalledTimes(1);
+
+        engine.$scope.stopped = true;
+        resolveCandles([]);
+
+        await expect(pendingEntry).resolves.toBe(false);
+        expect(engine.evenOddStrategy2RunCount).toBe(0);
+        expect(analyze).toHaveBeenCalledTimes(1);
+    });
 });

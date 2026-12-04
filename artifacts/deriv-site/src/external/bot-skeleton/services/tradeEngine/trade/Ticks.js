@@ -1962,6 +1962,7 @@ export default Engine =>
             return result;
         }
         async getEvenOddStrategy2Signal(side) {
+            if (this.$scope?.stopped) return false;
             const selectedSide = String(side ?? '').trim().toUpperCase();
             if (selectedSide !== 'EVEN' && selectedSide !== 'ODD') return false;
 
@@ -2004,8 +2005,10 @@ export default Engine =>
             let analysis;
             try {
                 analysis = await this.evenOddStrategy2AnalysisCache.promise;
+                if (this.$scope?.stopped) return false;
                 this.evenOddStrategy2LastError = null;
             } catch (error) {
+                if (this.$scope?.stopped) return false;
                 const message = error instanceof Error ? error.message : String(error);
                 if (this.evenOddStrategy2LastError !== message) {
                     this.evenOddStrategy2LastError = message;
@@ -2014,7 +2017,13 @@ export default Engine =>
                 return false;
             }
 
-            if (this.latestTick !== tick || Number(this.getPurchaseConditionTick()) !== brokerEpoch) return false;
+            if (
+                this.$scope?.stopped ||
+                this.latestTick !== tick ||
+                Number(this.getPurchaseConditionTick()) !== brokerEpoch
+            ) {
+                return false;
+            }
             if (analysis.rsiZone !== this.evenOddStrategy2RunZone) {
                 this.evenOddStrategy2RunZone = analysis.rsiZone;
                 this.evenOddStrategy2RunCount = 0;

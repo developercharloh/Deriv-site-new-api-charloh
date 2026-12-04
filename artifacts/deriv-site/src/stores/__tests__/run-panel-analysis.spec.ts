@@ -411,6 +411,52 @@ describe('Binary Matrix analysis observer integration', () => {
         expect(journal.updateEvenOddBeastAnalysisMessage).toHaveBeenCalledTimes(1);
     });
 
+    it('writes Strategy 2 indicator and parity status without Strategy 1-only fields', () => {
+        const journal = {
+            updateEvenOddBeastAnalysisMessage: jest.fn(),
+            active_bot_template_id: 'even-odd-beast',
+        };
+        const runPanel = new RunPanelStore(
+            { dbot: {}, journal } as any,
+            {
+                client: { loginid: null },
+                common: { is_socket_opened: false },
+                ui: {},
+            } as any
+        );
+        const analysis = {
+            strategy: '2',
+            journalScope: 'even-odd-beast',
+            market: '1HZ25V',
+            signal: 'EVEN',
+            selectedSide: 'EVEN',
+            priceVsMiddle: 'ABOVE',
+            bandIsSlender: true,
+            rsi: 52,
+            rsiZone: '45-55',
+            macdHistogram: 0.1,
+            macdTrend: 'RISING',
+            entryPattern: 'OOE',
+            entryPatternReady: true,
+            completedRunCount: 1,
+            runCap: 10,
+            reason: 'ready_even_after_parity_confirmation',
+            result: true,
+        };
+
+        expect(() => runPanel.onEvenOddBeastAnalysis(analysis as any)).not.toThrow();
+
+        expect(journal.updateEvenOddBeastAnalysisMessage).toHaveBeenCalledWith(
+            expect.stringContaining('[Even Odd Strategy 2] Status · 1HZ25V · EVEN')
+        );
+        expect(journal.updateEvenOddBeastAnalysisMessage).toHaveBeenCalledWith(
+            expect.stringContaining('OOE confirmed')
+        );
+        expect(journal.updateEvenOddBeastAnalysisMessage).toHaveBeenCalledWith(
+            expect.stringContaining('READY TO BUY EVEN')
+        );
+    });
+
     it('shows V3 digits, range qualification, and Virtual Hook progress in the Journal status row', () => {
         const journal = {
             pushMessage: jest.fn(),

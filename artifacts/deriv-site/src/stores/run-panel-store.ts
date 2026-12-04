@@ -17,6 +17,7 @@ import { MatchesKingEngine, type MatchesKingStatus } from '@/utils/matches-king-
 import { parseMatchesKingDigits } from '@/utils/matches-king-strategy';
 import { getSmartOver2JournalScope, isRiseFallMasterBotIdentity } from '@/utils/bot-template-scope';
 import type { EvenOddBeastAnalysis } from '@/utils/even-odd-beast-strategy';
+import type { EvenOddStrategy2Analysis } from '@/utils/even-odd-strategy-2';
 import type { DTPosition } from '@/utils/dtrader-engine';
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { Buy, ProposalOpenContract } from '@deriv/api-types';
@@ -71,13 +72,25 @@ type TSmartOver2RecoveryEvent = {
     exitSpot?: number | string | null;
 };
 
-type TEvenOddBeastAnalysis = Omit<EvenOddBeastAnalysis, 'reason'> & {
-    market: string;
-    journalScope?: string | null;
-    reason: string;
-    result: boolean;
-    selectedSide?: 'EVEN' | 'ODD' | null;
-};
+type TEvenOddBeastAnalysis =
+    | (Omit<EvenOddBeastAnalysis, 'reason'> & {
+          market: string;
+          journalScope?: string | null;
+          reason: string;
+          result: boolean;
+          selectedSide?: 'EVEN' | 'ODD' | null;
+      })
+    | (Omit<EvenOddStrategy2Analysis, 'reason'> & {
+          strategy: '2';
+          market: string;
+          journalScope?: string | null;
+          reason: string;
+          result: boolean;
+          selectedSide?: 'EVEN' | 'ODD' | null;
+          entryPattern?: string;
+          entryPatternReady?: boolean;
+          completedRunCount?: number;
+      });
 
 export type TParityAnalysis = {
     market: string;
@@ -421,12 +434,17 @@ export default class RunPanelStore {
     stopBot = () => {
         const { ui } = this.core;
 
+        // A manual stop must take precedence over the automatic restart path
+        // for recoverable errors. The bot may emit `bot.stop` synchronously
+        // from `dbot.stopBot()`.
+        const had_error = this.error_type !== undefined;
+        this.error_type = undefined;
         this.dbot.stopBot();
         this.is_paused = false;
 
         ui.setPromptHandler(false);
 
-        if (this.error_type) {
+        if (had_error) {
             // when user click stop button when there is a error but bot is retrying
             this.setContractStage(contract_stages.NOT_RUNNING);
             ui.setAccountSwitcherDisabledMessage();
@@ -440,10 +458,6 @@ export default class RunPanelStore {
             this.unregisterBotListeners();
             ui.setAccountSwitcherDisabledMessage();
             this.setIsRunning(false);
-        }
-
-        if (this.error_type) {
-            this.error_type = undefined;
         }
 
         if (this.timer) {
@@ -734,11 +748,17 @@ export default class RunPanelStore {
         } else if (this.has_open_contract) {
             // Bot should indicate the contract is closed in below cases:
             // - When bot was running and an error happens
+            this.setIsRunning(false);
             this.error_type = undefined;
             this.is_sell_requested = false;
             this.setContractStage(contract_stages.CONTRACT_CLOSED);
             ui.setAccountSwitcherDisabledMessage();
             this.unregisterBotListeners();
+        } else {
+            // A terminal stop event also needs to hide the stop controls when
+            // there is no active contract to drive another status transition.
+            this.setIsRunning(false);
+            indicateBotStopped();
         }
 
         this.setHasOpenContract(false);
@@ -1355,6 +1375,42 @@ export default class RunPanelStore {
         const activeJournalScope = getSmartOver2JournalScope(this.root_store.journal.active_bot_template_id);
         if (analysis.journalScope !== 'even-odd-beast' || analysis.journalScope !== activeJournalScope) return;
 
+        if (analysis.strategy === '2') {
+            const selectedSide = analysis.selectedSide ?? analysis.signal;
+            const sideLabel = selectedSide === 'EVEN' || selectedSide === 'ODD' ? selectedSide : 'WAIT';
+            const parityPattern =
+                analysis.entryPattern || (selectedSide === 'EVEN' ? 'OOE' : 'EEO');
+            const reasonLabels: Record<string, string> = {
+                waiting_for_candles: 'waiting for indicator history',
+                stale_candle: 'waiting for the current candle',
+                bandwidth_not_slender: 'Bollinger bands are not slender',
+                rsi_out_of_range: 'RSI is outside the allowed zones',
+                indicator_conditions_not_met: 'indicator conditions do not align',
+                rsi_run_cap_reached: 'RSI-zone entry cap reached',
+                contract_still_open: 'waiting for the open contract to settle',
+                already_purchased_on_this_tick: 'already purchased on this broker tick',
+                tick_digit_unavailable: 'waiting for the last digit',
+                opposite_parity_run_not_met: `waiting for two or more ${sideLabel === 'EVEN' ? 'odd' : 'even'} digits`,
+                waiting_for_parity_confirmation: `waiting for ${parityPattern} confirmation`,
+                ready_even_after_parity_confirmation: 'parity entry confirmed',
+                ready_odd_after_parity_confirmation: 'parity entry confirmed',
+            };
+            const resultLabel = analysis.result
+                ? `READY TO BUY ${sideLabel}`
+                : `WAIT · ${reasonLabels[analysis.reason] || analysis.reason}`;
+            const rsiLabel = Number.isFinite(analysis.rsi) ? analysis.rsi : 'waiting';
+            const message =
+                `[Even Odd Strategy 2] Status · ${analysis.market || 'N/A'} · ${sideLabel} · ` +
+                `${String(analysis.priceVsMiddle ?? 'WAITING').toLowerCase()} Bollinger middle · ` +
+                `bands ${analysis.bandIsSlender ? 'slender' : 'not slender'} · ` +
+                `RSI ${rsiLabel} (${analysis.rsiZone || 'outside allowed zones'}) · ` +
+                `MACD ${analysis.macdTrend} (${analysis.macdHistogram ?? 'waiting'}) · ` +
+                `${parityPattern} ${analysis.entryPatternReady ? 'confirmed' : 'pending'} · ` +
+                `entries ${analysis.completedRunCount ?? 0}/${analysis.runCap} · ${resultLabel}`;
+            this.root_store.journal.updateEvenOddBeastAnalysisMessage(message);
+            return;
+        }
+
         const digitStatus =
             analysis.candleDigit === null || analysis.movingAverageDigit === null
                 ? 'waiting for decimal digits'
@@ -1386,7 +1442,7 @@ export default class RunPanelStore {
         const selectedSideLabel = analysis.selectedSide ? ` · selected side ${analysis.selectedSide}` : '';
         const message =
             `[Even Odd Beast] Status · ${analysis.market || 'N/A'} · ${digitStatus}${selectedSideLabel} · ` +
-            `${analysis.candleColor} candle ${analysis.priceVsMovingAverage.toLowerCase()} MA · ` +
+            `${analysis.candleColor} candle ${String(analysis.priceVsMovingAverage ?? 'WAITING').toLowerCase()} MA · ` +
             `MA trend ${analysis.movingAverageTrend} · MACD ${macdTone} ` +
             `(${analysis.macdTrend}, ${analysis.macdHistogram ?? 'waiting'}) · ${resultLabel}`;
 
