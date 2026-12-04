@@ -25,7 +25,7 @@ const makeBlock = (type: string, id: string, fields: Record<string, string> = {}
         this.fields[field] = value;
     },
     getField(field: string) {
-        return Object.hasOwn(this.fields, field) ? {
+        return Object.prototype.hasOwnProperty.call(this.fields, field) ? {
             getValue: () => this.fields[field],
             setValue: (value: string) => { this.fields[field] = value; },
             updateOptions: (options: string[][], config: { default_value: string }) => {
@@ -36,7 +36,7 @@ const makeBlock = (type: string, id: string, fields: Record<string, string> = {}
     },
 });
 
-const makeWorkspace = (purchaseType: string) => {
+const makeWorkspace = (purchaseType: string, entryMode = 'LOCKED', side = 'ODD') => {
     const blocks = [
         makeBlock('trade_definition_market', 'market', {
             MARKET_LIST: '',
@@ -50,7 +50,7 @@ const makeWorkspace = (purchaseType: string) => {
         makeBlock('trade_definition_contracttype', 'contract-type', { TYPE_LIST: '' }),
         makeBlock('trade_definition_tradeoptions', 'duration', { DURATIONTYPE_LIST: '' }),
         makeBlock('apollo_purchase2', 'purchase', { PURCHASE_LIST: purchaseType }),
-        makeBlock('eob_signal', 'eob_even_signal', { SIDE: 'ODD', MODE: 'LOCKED' }),
+        makeBlock('eob_signal', 'eob_even_signal', { SIDE: side, MODE: entryMode }),
     ];
     return {
         getAllBlocks: () => blocks,
@@ -83,6 +83,24 @@ describe('fast AI signal bot dropdown restoration', () => {
             MODE: 'LOCKED',
         });
         expect(workspace.getAllBlocks()[4].fields.PURCHASE_LIST).toBe('DIGITODD');
+    });
+
+    it('preserves Strategy 2 entry mode while restoring the signal settings', async () => {
+        const workspace = makeWorkspace('DIGITEVEN', 'STRATEGY_2', 'EVEN');
+
+        await restoreEvenOddBeastWorkspace(
+            workspace,
+            '1HZ30V',
+            'EVEN',
+            { PURCHASE_LIST: ['DIGITEVEN'] },
+            'STRATEGY_2',
+        );
+
+        expect(workspace.getBlockById('eob_even_signal')?.fields).toEqual({
+            SIDE: 'EVEN',
+            MODE: 'STRATEGY_2',
+        });
+        expect(workspace.getAllBlocks()[4].fields.PURCHASE_LIST).toBe('DIGITEVEN');
     });
 
     it('restores Matches King settings synchronously under the XML import guard', async () => {

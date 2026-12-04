@@ -26,10 +26,11 @@ import type { MatchesKingSignalSelection } from './matches-signal-board';
 import { OverUnderSignalBoard, type OverUnderSignalSelection } from './over-under-signal-board';
 import { OverUnderSecretWeaponConfig, type SecretWeaponRunSettings } from './OverUnderSecretWeaponConfig';
 import {
-    EvenOddBeastSignalBoard,
     hasStrongEvenOddBeastSignal,
-    type EvenOddBeastSignalSelection,
+    type EvenOddSignalSelection,
 } from './even-odd-beast-signal-board';
+import { EvenOddSignalBoard } from './even-odd-signal-board';
+import { hasStrongEvenOddStrategy2Signal } from '@/utils/even-odd-strategy-2';
 import { EvenOddBeastConfig, type EvenOddBeastRunSettings } from './EvenOddBeastConfig';
 import { RiseFallSignalsConfig, type RiseFallSignalsRunSettings } from './RiseFallSignalsConfig';
 import { RiseFallSignalBoard, type RiseFallSignalSelection } from './rise-fall-signal-board';
@@ -986,7 +987,7 @@ const AiSignalsPage: React.FC = () => {
     const [selectedOverUnderSignal, setSelectedOverUnderSignal] = useState<OverUnderSignalSelection | null>(null);
     const [secretWeaponSaving, setSecretWeaponSaving] = useState(false);
     const [secretWeaponError, setSecretWeaponError] = useState('');
-    const [selectedEvenOddSignal, setSelectedEvenOddSignal] = useState<EvenOddBeastSignalSelection | null>(null);
+    const [selectedEvenOddSignal, setSelectedEvenOddSignal] = useState<EvenOddSignalSelection | null>(null);
     const [evenOddBeastSaving, setEvenOddBeastSaving] = useState(false);
     const [evenOddBeastError, setEvenOddBeastError] = useState('');
     const [selectedRiseFallSignal, setSelectedRiseFallSignal] = useState<RiseFallSignalSelection | null>(null);
@@ -1394,15 +1395,19 @@ const AiSignalsPage: React.FC = () => {
     const saveEvenOddSignalToBeast = useCallback(async (settings: EvenOddBeastRunSettings) => {
         const selected = selectedEvenOddSignal;
         if (!selected) return;
+        const strategy2 = selected.strategy === '2';
         setEvenOddBeastSaving(true);
         setEvenOddBeastError('');
         try {
-            if (selected.side !== selected.analysis.signal || !hasStrongEvenOddBeastSignal(selected.analysis)) {
+            const signalStillQualifies = strategy2
+                ? selected.side === selected.analysis.signal && hasStrongEvenOddStrategy2Signal(selected.analysis)
+                : selected.side === selected.analysis.signal && hasStrongEvenOddBeastSignal(selected.analysis);
+            if (!signalStillQualifies) {
                 throw new Error('This Even/Odd setup does not pass every required condition. Re-scan and choose a strong signal.');
             }
             if (!store) throw new Error('DBot Builder is not ready.');
             if (store.run_panel?.is_running) {
-                throw new Error('Stop the currently running bot before loading Even Odd Beast.');
+                throw new Error(`Stop the currently running bot before loading ${strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast'}.`);
             }
             for (const [label, value] of [
                 ['Stake', settings.stake],
@@ -1422,10 +1427,13 @@ const AiSignalsPage: React.FC = () => {
                 symbol: selected.symbol.code,
                 symbolLabel: selected.symbol.label,
                 direction: selected.side,
-                entryPoint: 'One-minute indicator setup',
+                entryPoint: strategy2
+                    ? 'Strategy 2 indicators · bot waits for the OOE/EEO entry pattern'
+                    : 'One-minute indicator setup',
                 confidence: 100,
                 market: 'even_odd',
                 maxTrades: settings.maxTrades,
+                evenOddStrategy: strategy2 ? '2' : '1',
             };
             const document = await fetchAndPatchBot(
                 'even-odd-beast',
@@ -1448,14 +1456,15 @@ const AiSignalsPage: React.FC = () => {
                 selected.symbol.code,
                 selected.side,
                 savedDropdownSelections,
+                strategy2 ? 'STRATEGY_2' : 'LOCKED',
             );
             store.journal.setActiveBotTemplateId('even-odd-beast');
-            store.save_modal.updateBotName('Even Odd Beast');
+            store.save_modal.updateBotName(strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast');
 
             store.dashboard.setActiveTab(DBOT_TABS.BOT_BUILDER);
             await waitForBotBuilderReady();
             if (typeof store.run_panel?.onRunButtonClick !== 'function') {
-                throw new Error('DBot Builder could not start Even Odd Beast. Open Builder and try again.');
+                throw new Error(`DBot Builder could not start ${strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast'}. Open Builder and try again.`);
             }
             const isLoggedIn = store.run_panel.core?.client?.is_logged_in;
             await store.run_panel.onRunButtonClick();
@@ -1463,11 +1472,11 @@ const AiSignalsPage: React.FC = () => {
                 if (isLoggedIn === false) {
                     throw new Error('Your Deriv account is not connected to DBot. Reconnect the account, then try again.');
                 }
-                throw new Error('DBot blocked Even Odd Beast from starting. Check the Builder log for missing settings.');
+                throw new Error(`DBot blocked ${strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast'} from starting. Check the Builder log for missing settings.`);
             }
             setSelectedEvenOddSignal(null);
         } catch (error: any) {
-            setEvenOddBeastError(error?.message || 'Could not save the signal to Even Odd Beast.');
+            setEvenOddBeastError(error?.message || `Could not save the signal to ${strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast'}.`);
         } finally {
             setEvenOddBeastSaving(false);
         }
@@ -1794,7 +1803,7 @@ const AiSignalsPage: React.FC = () => {
                         }}
                     />
                 ) : tradeType === 'even_odd' ? (
-                    <EvenOddBeastSignalBoard
+                    <EvenOddSignalBoard
                         active={watchActive && !selectedEvenOddSignal}
                         onToggle={() => setWatchActive(previous => !previous)}
                         maintenanceActive={maintenanceActive}
@@ -2397,7 +2406,7 @@ const AiSignalsPage: React.FC = () => {
             {/* ── Run-config overlay ─────────────────────────────────────────── */}
             {selectedEvenOddSignal && (
                 <EvenOddBeastConfig
-                    key={`${selectedEvenOddSignal.symbol.code}:${selectedEvenOddSignal.side}`}
+                    key={`${selectedEvenOddSignal.strategy ?? '1'}:${selectedEvenOddSignal.symbol.code}:${selectedEvenOddSignal.side}`}
                     selection={selectedEvenOddSignal}
                     loading={evenOddBeastSaving}
                     error={evenOddBeastError}

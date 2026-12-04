@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X } from '@/utils/lucide-shim';
-import type { EvenOddBeastSignalSelection } from './even-odd-beast-signal-board';
+import type { EvenOddSignalSelection } from './even-odd-beast-signal-board';
 
 export interface EvenOddBeastRunSettings {
     stake: number;
@@ -11,7 +11,7 @@ export interface EvenOddBeastRunSettings {
 }
 
 interface Props {
-    selection: EvenOddBeastSignalSelection;
+    selection: EvenOddSignalSelection;
     loading: boolean;
     error: string;
     onClose: () => void;
@@ -43,6 +43,7 @@ function loadSavedSettings() {
 }
 
 export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave }: Props) {
+    const strategy2 = selection.strategy === '2';
     const [initial] = useState(loadSavedSettings);
     const [stake, setStake] = useState(initial.stake);
     const [takeProfit, setTakeProfit] = useState(initial.takeProfit);
@@ -102,7 +103,9 @@ export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave 
                 onClick={event => event.stopPropagation()}
             >
                 <header className='ai-runcfg__header'>
-                    <span id='even-odd-beast-config-title'>Configure Even Odd Beast</span>
+                    <span id='even-odd-beast-config-title'>
+                        Configure {strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast'}
+                    </span>
                     <button
                         type='button'
                         className='ai-runcfg__close'
@@ -120,8 +123,9 @@ export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave 
                     Market: <strong>{selection.symbol.label} ({selection.symbol.code})</strong>
                 </div>
                 <p className='ou-secret-weapon__note'>
-                    The signal supplies the market and side. Even Odd Beast waits for its internal entry trigger,
-                    then repeats the selected side while that setup remains active. Take profit and stop loss stop the run.
+                    {strategy2
+                        ? 'The bot waits for two or more opposite-parity digits followed by the selected parity (OOE for EVEN, EEO for ODD), then repeats only while Strategy 2 indicators remain active. RSI limits are 10 entries in 45–55 or 5 in the directional 60–70 / 30–40 zone; the count resets when the RSI zone changes or ends.'
+                        : 'The signal supplies the market and side. Even Odd Beast waits for its internal entry trigger, then repeats the selected side while that setup remains active. Take profit and stop loss stop the run.'}
                 </p>
 
                 {([
@@ -164,7 +168,9 @@ export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave 
                     onClick={submit}
                     data-testid='even-odd-beast-save-run'
                 >
-                    {loading ? 'Saving settings and starting…' : 'Save and Run Even Odd Beast'}
+                    {loading
+                        ? 'Saving settings and starting…'
+                        : `Save and Run ${strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast'}`}
                 </button>
             </section>
         </div>

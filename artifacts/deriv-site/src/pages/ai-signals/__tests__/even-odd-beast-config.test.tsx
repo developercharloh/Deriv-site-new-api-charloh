@@ -40,6 +40,27 @@ describe('Even Odd Beast handoff settings', () => {
         });
     });
 
+    it('shows the Strategy 2 entry pattern and RSI caps in its run flow', () => {
+        render(
+            <EvenOddBeastConfig
+                selection={{
+                    strategy: '2',
+                    symbol: DERIV_CONTINUOUS_VOLATILITIES[0],
+                    side: 'EVEN',
+                    analysis: {} as any,
+                }}
+                loading={false}
+                error=''
+                onClose={jest.fn()}
+                onSave={jest.fn()}
+            />,
+        );
+
+        expect(screen.getByText('Configure Even Odd Strategy 2')).toBeInTheDocument();
+        expect(screen.getByText(/waits for two or more opposite-parity digits/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Save and Run Even Odd Strategy 2' })).toBeInTheDocument();
+    });
+
     it('rejects non-positive settings before starting the bot', () => {
         const onSave = jest.fn();
         render(

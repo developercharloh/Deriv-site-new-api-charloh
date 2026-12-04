@@ -5,6 +5,7 @@ import {
     getEvenOddBeastDigitPlace,
     type EvenOddBeastAnalysis,
 } from '@/utils/even-odd-beast-strategy';
+import type { EvenOddStrategy2Analysis } from '@/utils/even-odd-strategy-2';
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { useApiBase } from '@/hooks/useApiBase';
 import {
@@ -47,10 +48,22 @@ interface MarketFeed {
 }
 
 export interface EvenOddBeastSignalSelection {
+    strategy?: '1';
     symbol: DerivVolatility;
     side: 'EVEN' | 'ODD';
     analysis: EvenOddBeastAnalysis;
 }
+
+export interface EvenOddStrategy2SignalSelection {
+    strategy: '2';
+    symbol: DerivVolatility;
+    side: 'EVEN' | 'ODD';
+    analysis: EvenOddStrategy2Analysis;
+}
+
+export type EvenOddSignalSelection =
+    | EvenOddBeastSignalSelection
+    | EvenOddStrategy2SignalSelection;
 
 interface RetainedEvenOddSignal {
     selection: EvenOddBeastSignalSelection;
@@ -62,7 +75,7 @@ interface EvenOddBeastSignalBoardProps {
     active: boolean;
     onToggle: () => void;
     maintenanceActive: boolean;
-    onSelectSignal: (selection: EvenOddBeastSignalSelection) => void;
+    onSelectSignal: (selection: EvenOddSignalSelection) => void;
 }
 
 export const hasStrongEvenOddBeastSignal = (
@@ -124,7 +137,7 @@ const updateFeed = (
     return feed ? { ...current, [code]: update(feed) } : current;
 };
 
-function MiniCandleChart({ candles, label }: { candles: Candle[]; label: string }) {
+export function MiniCandleChart({ candles, label }: { candles: Candle[]; label: string }) {
     const visible = candles.slice(-32);
     if (!visible.length) {
         return <div className='eob-board__chart eob-board__chart--empty'>Waiting for one-minute candle history…</div>;
@@ -168,7 +181,12 @@ function MiniCandleChart({ candles, label }: { candles: Candle[]; label: string 
     );
 }
 
-function setupStatus(analysis: EvenOddBeastAnalysis, feedFresh: boolean, active: boolean) {
+function setupStatus(
+    analysis: EvenOddBeastAnalysis,
+    feedFresh: boolean,
+    active: boolean,
+    digitPlace: 2 | 3 = 2,
+) {
     if (!active) return { label: 'Paused', ready: false };
     if (!feedFresh) return { label: 'Waiting for live data', ready: false };
     if (hasStrongEvenOddBeastSignal(analysis) && analysis.signal === 'EVEN') {
@@ -179,7 +197,7 @@ function setupStatus(analysis: EvenOddBeastAnalysis, feedFresh: boolean, active:
     }
     if (analysis.reason === 'indicator_conditions_not_met' || analysis.reason === 'decimal_digits_do_not_match') {
         const candidateSide = analysis.candleColor === 'RED' ? 'EVEN' : 'ODD';
-        const checks = getEvenOddSetupChecks(analysis, candidateSide);
+        const checks = getEvenOddSetupChecks(analysis, candidateSide, digitPlace);
         const passed = checks.filter(check => check.met).length;
         return { label: `WEAK CONDITIONS · ${passed}/6 ${candidateSide} CHECKS · NOT TRADEABLE`, ready: false };
     }
@@ -313,7 +331,7 @@ export function EvenOddBeastSignalBoard({
             feedFresh,
             candleCloseCountdown: getSecondsUntilCandleClose(serverNow),
             analysis,
-            status: setupStatus(analysis, feedFresh, active),
+            status: setupStatus(analysis, feedFresh, active, getEvenOddBeastDigitPlace(symbol.code)),
         };
     }), [active, clockNow, feeds]);
 
@@ -457,7 +475,7 @@ export function EvenOddBeastSignalBoard({
                     const setupChecks = getEvenOddSetupChecks(analysis, candidateSide, digitPlace);
                     const statusLabel = isRecent
                         ? `RECENT · LOAD ${loadSecondsLeft}s`
-                        : setupStatus(analysis, feedFresh, active).label;
+                        : setupStatus(analysis, feedFresh, active, getEvenOddBeastDigitPlace(symbol.code)).label;
                     return (
                         <article key={symbol.code} className='eob-board__market'>
                             <div className='eob-board__market-header'>

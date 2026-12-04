@@ -39,6 +39,7 @@ export interface BotSignal {
     indicatorMode?:         OverUnderIndicatorMode;
     sourceSide?:            'OVER' | 'UNDER';
     maxTrades?:             number;
+    evenOddStrategy?:       '1' | '2';
 }
 
 export interface OverUnderBotSettings {
@@ -355,13 +356,21 @@ export function patchBotXml(
     return doc;
 }
 
-export function configureEvenOddBeastBotXml(doc: Document, side: string, maxTrades = 50): Document {
+export function configureEvenOddBeastBotXml(
+    doc: Document,
+    side: string,
+    maxTrades = 50,
+    entryMode: 'LOCKED' | 'STRATEGY_2' = 'LOCKED',
+): Document {
     const selectedSide = String(side ?? '').trim().toUpperCase();
     if (selectedSide !== 'EVEN' && selectedSide !== 'ODD') {
         throw new Error('Even Odd Beast needs an EVEN or ODD signal side.');
     }
     if (!Number.isInteger(maxTrades) || maxTrades < 1 || maxTrades > 10000) {
         throw new Error('Maximum trades must be a whole number from 1 to 10,000.');
+    }
+    if (entryMode !== 'LOCKED' && entryMode !== 'STRATEGY_2') {
+        throw new Error('Even Odd Beast entry mode is not supported.');
     }
 
     const blocks = Array.from(doc.getElementsByTagName('block'));
@@ -379,7 +388,7 @@ export function configureEvenOddBeastBotXml(doc: Document, side: string, maxTrad
     };
 
     setField('eob_even_signal', 'SIDE', selectedSide);
-    setField('eob_even_signal', 'MODE', 'LOCKED');
+    setField('eob_even_signal', 'MODE', entryMode);
     setField('eob_purchase_even', 'PURCHASE_LIST', selectedSide === 'EVEN' ? 'DIGITEVEN' : 'DIGITODD');
     setField('eob_max_trades_value', 'NUM', String(maxTrades));
 
@@ -970,7 +979,12 @@ export async function fetchAndPatchBot(
         if (!DERIV_CONTINUOUS_VOLATILITIES.some(symbol => symbol.code === signal.symbol)) {
             throw new Error('Even Odd Beast signals are limited to Continuous Volatility Indices.');
         }
-        doc = configureEvenOddBeastBotXml(doc, side, signal.maxTrades ?? 50);
+        doc = configureEvenOddBeastBotXml(
+            doc,
+            side,
+            signal.maxTrades ?? 50,
+            signal.evenOddStrategy === '2' ? 'STRATEGY_2' : 'LOCKED',
+        );
     } else if (botId === 'rise-fall-signals-v1') {
         const side = signal.direction.trim().toUpperCase();
         if (signal.market !== 'rise_fall' || (side !== 'RISE' && side !== 'FALL')) {
@@ -1308,6 +1322,7 @@ export async function restoreEvenOddBeastWorkspace(
     symbol: string,
     side: string,
     savedSelections?: Record<string, string[]>,
+    entryMode: 'LOCKED' | 'STRATEGY_2' = 'LOCKED',
 ): Promise<void> {
     const selectedSide = String(side ?? '').trim().toUpperCase();
     if (
@@ -1352,9 +1367,9 @@ export async function restoreEvenOddBeastWorkspace(
     const signalBlock = workspace.getBlockById?.('eob_even_signal');
     if (
         signalBlock?.getFieldValue('SIDE') !== selectedSide ||
-        signalBlock?.getFieldValue('MODE') !== 'LOCKED'
+        signalBlock?.getFieldValue('MODE') !== entryMode
     ) {
-        throw new Error('DBot did not keep the selected Even/Odd setup side. Keep the bot stopped and retry.');
+        throw new Error('DBot did not keep the selected Even/Odd side and entry mode. Keep the bot stopped and retry.');
     }
     const purchaseTypes = workspace.getAllBlocks(true)
         .filter((block: any) => block.type === 'apollo_purchase2')

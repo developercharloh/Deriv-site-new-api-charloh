@@ -141,6 +141,11 @@ describe('custom strategy Blockly blocks', () => {
         const code = Array.isArray(generated) ? generated[0] : generated;
 
         expect(code).toContain("Bot.getEvenOddBeastSignal('ODD', 'LOCKED')");
+
+        block.setFieldValue('STRATEGY_2', 'MODE');
+        const strategy2Generated = javascriptGenerator.blockToCode(block);
+        const strategy2Code = Array.isArray(strategy2Generated) ? strategy2Generated[0] : strategy2Generated;
+        expect(strategy2Code).toContain("Bot.getEvenOddBeastSignal('ODD', 'STRATEGY_2')");
         workspace.dispose();
     });
 

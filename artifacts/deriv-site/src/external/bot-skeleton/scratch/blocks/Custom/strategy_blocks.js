@@ -283,11 +283,15 @@ registerBoolean({
     message0: 'Even Odd Beast %1 setup is ready · %2',
     args0: [
         dropdown('SIDE', [['Even', 'EVEN'], ['Odd', 'ODD']]),
-        dropdown('MODE', [['Follow setup side', 'AUTO'], ['Lock signal side', 'LOCKED']]),
+        dropdown('MODE', [
+            ['Follow setup side', 'AUTO'],
+            ['Lock signal side', 'LOCKED'],
+            ['Strategy 2 parity entry', 'STRATEGY_2'],
+        ]),
     ],
     category: window.Blockly.Categories.Before_Purchase,
     tooltip:
-        'Checks the one-minute candle direction, nine-period moving average, and MACD histogram. Locked mode waits for the selected setup side.',
+        'Checks the selected Even/Odd setup. Strategy 1 uses its MA9/MACD entry rule; Strategy 2 waits for two or more opposite-parity digits followed by the selected parity, while its one-minute Bollinger, RSI, and MACD setup remains active.',
     meta: 'Even Odd Beast signal',
     generatorCode: block => [
         `Bot.getEvenOddBeastSignal('${block.getFieldValue('SIDE') || 'EVEN'}', '${block.getFieldValue(
