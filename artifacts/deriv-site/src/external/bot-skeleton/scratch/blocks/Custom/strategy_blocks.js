@@ -305,7 +305,7 @@ registerBoolean({
     ],
     category: window.Blockly.Categories.Before_Purchase,
     tooltip:
-        'Uses the selected one-minute Rise/Fall signal as the locked setup. RISE waits for exactly FFFR ticks; FALL waits for exactly RRRF ticks within one one-minute candle. Once confirmed, the gate stays open for continuous entries.',
+        'Uses the selected one-minute Rise/Fall signal as the locked setup. RISE triggers on the third consecutive falling tick (FFF); FALL triggers on the third consecutive rising tick (RRR) within one one-minute candle. No reversal tick is required; the gate stays open for continuous entries.',
     meta: 'Rise/Fall Signals V1 entry pattern',
     generatorCode: block => [
         `Bot.getRiseFallSignalsEntry('${block.getFieldValue('SIDE') || 'RISE'}')`,

@@ -1321,13 +1321,13 @@ export default class RunPanelStore {
         if (activeJournalScope !== 'rise-fall-master') return;
 
         const sideLabel = analysis.side === 'RISE' ? 'RISE' : 'FALL';
-        const expectedPattern = analysis.side === 'RISE' ? 'FFF → R' : 'RRR → F';
+        const expectedPattern = analysis.side === 'RISE' ? 'FFF' : 'RRR';
         const tickLabels = analysis.tickSequence
             .map(tick => `${tick.direction}${tick.direction === 'START' ? '' : ` @ ${tick.quote}`}`)
             .join(' · ');
         const tickStatus = analysis.latched
             ? `CONTINUOUS ${sideLabel} entries active`
-            : `Waiting for ${expectedPattern} to confirm ${sideLabel}`;
+            : `Waiting for ${expectedPattern} to trigger ${sideLabel}`;
         const minuteLabel = new Date(analysis.candleTime * 1000).toLocaleTimeString([], {
             hour: '2-digit',
             minute: '2-digit',
@@ -1342,7 +1342,7 @@ export default class RunPanelStore {
 
         if (analysis.triggered) {
             this.root_store.journal.pushMessage(
-                `[Rise/Fall Signals] ${sideLabel} setup confirmed by ${analysis.pattern} ticks. ` +
+                `[Rise/Fall Signals] ${sideLabel} setup triggered by ${analysis.pattern} ticks. ` +
                     `Starting continuous ${sideLabel} entries without rechecking the setup.`,
                 MessageTypes.NOTIFY,
                 'journal__text',

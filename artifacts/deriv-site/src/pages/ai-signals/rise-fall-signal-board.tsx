@@ -191,7 +191,7 @@ function getLockedChecks(analysis: RiseFallAnalysis, side: RiseFallSide) {
         },
         {
             label: 'MACD 12/26/9',
-            detail: `${histogram === null ? '—' : histogram.toPrecision(4)} ${side === 'RISE' ? 'dark green' : 'dark red'} · prev ${previousHistogram === null ? '—' : previousHistogram.toPrecision(4)}`,
+            detail: `${histogram === null ? '—' : histogram.toPrecision(4)} · ${side === 'RISE' ? 'dark blue only (positive and rising)' : 'dark red only (negative and falling)'} · prev ${previousHistogram === null ? '—' : previousHistogram.toPrecision(4)}`,
             pass: checks.macd,
         },
     ];

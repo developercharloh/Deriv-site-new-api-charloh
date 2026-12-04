@@ -183,11 +183,11 @@ describe('Rise/Fall Signals async entry gate', () => {
         jest.clearAllMocks();
     });
 
-    it('does not purchase until the closed-candle pattern resolves ready', async () => {
+    it('does not purchase until the tick entry gate resolves ready', async () => {
         await runRiseFallSignalsGate(false);
     });
 
-    it('purchases only after the entry gate resolves ready', async () => {
+    it('purchases only after the three-tick entry gate resolves ready', async () => {
         await runRiseFallSignalsGate(true);
     });
 });

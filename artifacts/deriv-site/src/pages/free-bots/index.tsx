@@ -148,11 +148,11 @@ const BOTS: BotConfig[] = [
         name: 'Rise fall Signals bot V1',
         emoji: '📈📉',
         description:
-            'Choose a READY Rise/Fall signal from AI Signals. The signal’s one-minute candle analysis locks the direction and volatility market. Within one one-minute candle, the bot waits for exactly FFFR ticks to enter Rise or RRRF ticks to enter Fall, then continues in that direction within the configured risk limits.',
+            'Choose a READY Rise/Fall signal from AI Signals. The signal’s one-minute candle analysis locks the direction and volatility market. Within one one-minute candle, the third consecutive falling tick (FFF) triggers Rise or the third consecutive rising tick (RRR) triggers Fall, then entries continue within the configured risk limits.',
         market: 'Locked to the selected READY signal',
-        strategy: 'Rise / Fall · One-minute READY setup · Tick-confirmed entry',
+        strategy: 'Rise / Fall · One-minute READY setup · Three-tick entry',
         params: [
-            { label: 'Tick Entry', value: 'Rise: FFFR · Fall: RRRF after READY one-minute setup' },
+            { label: 'Tick Entry', value: 'Rise: FFF · Fall: RRR · trigger on third tick' },
             { label: 'Signal source', value: 'READY Rise/Fall card in AI Signals' },
             { label: 'Market and direction', value: 'Locked from the selected signal' },
             { label: 'Stake / TP / SL', value: 'Set before each run' },

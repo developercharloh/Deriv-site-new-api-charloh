@@ -248,7 +248,7 @@ export function evaluateRiseFallChecks(values: {
         stochRsi: values.stochRsiK > values.stochRsiD,
         aroon: values.aroonUp > 70 && values.aroonDown < 30,
         advanceDecline: values.advanceDecline > 2,
-        // TradingView's dark-green histogram bars are positive and growing.
+        // Dark-blue histogram bars are positive and growing; faded blue fails.
         macd: values.macdHistogram > 0 && values.macdHistogram > values.previousMacdHistogram,
     };
     const fallChecks: RiseFallChecks = {
@@ -256,7 +256,7 @@ export function evaluateRiseFallChecks(values: {
         stochRsi: values.stochRsiK < values.stochRsiD,
         aroon: values.aroonUp < 30 && values.aroonDown > 70,
         advanceDecline: values.advanceDecline < 2,
-        // TradingView's dark-red histogram bars are negative and getting lower.
+        // Dark-red histogram bars are negative and getting lower; faded red fails.
         macd: values.macdHistogram < 0 && values.macdHistogram < values.previousMacdHistogram,
     };
     const allPass = (checks: RiseFallChecks) => Object.values(checks).every(Boolean);

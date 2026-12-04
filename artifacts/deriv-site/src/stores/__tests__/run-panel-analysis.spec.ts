@@ -39,28 +39,28 @@ describe('Binary Matrix analysis observer integration', () => {
         observer.emit('bot.analysis.rise_fall_tick', {
             market: '1HZ100V',
             side: 'FALL',
-            quote: '101.5',
+            quote: '103',
             epoch: 1_700_000_004,
             candleTime: 1_700_000_000,
-            tickDirection: 'F',
+            tickDirection: 'R',
             tickSequence: [
                 { direction: 'R', quote: '100' },
                 { direction: 'R', quote: '101' },
                 { direction: 'R', quote: '102' },
-                { direction: 'F', quote: '101.5' },
+                { direction: 'R', quote: '103' },
             ],
-            pattern: 'RRRF',
+            pattern: 'RRR',
             matches: true,
             triggered: true,
             latched: true,
         });
 
         expect(journal.updateRiseFallTickMessage).toHaveBeenCalledWith(
-            expect.stringContaining('Ticks: R @ 100 · R @ 101 · R @ 102 · F @ 101.5'),
+            expect.stringContaining('Ticks: R @ 100 · R @ 101 · R @ 102 · R @ 103'),
             1_700_000_000
         );
         expect(journal.pushMessage).toHaveBeenCalledWith(
-            expect.stringContaining('FALL setup confirmed by RRRF ticks'),
+            expect.stringContaining('FALL setup triggered by RRR ticks'),
             MessageTypes.NOTIFY,
             'journal__text',
             { botTemplateId: 'rise-fall-signals-v1' }

@@ -18,8 +18,8 @@ const readField = (doc: Document, blockId: string, fieldName: string) => {
 
 describe('Rise fall Signals bot V1 XML setup', () => {
     it.each([
-        ['RISE', 'CALL', 'FFFR'],
-        ['FALL', 'PUT', 'RRRF'],
+        ['RISE', 'CALL', 'FFF'],
+        ['FALL', 'PUT', 'RRR'],
     ])('locks %s to %s and its corresponding entry pattern', (side, contract) => {
         const doc = configureRiseFallSignalsBotXml(readBaseXml(), side, 23);
         const gate = Array.from(doc.getElementsByTagName('block'))
@@ -49,7 +49,7 @@ describe('Rise fall Signals bot V1 XML setup', () => {
             symbol: '1HZ25V',
             symbolLabel: 'Volatility 25 (1s) Index',
             direction: 'RISE',
-            entryPoint: 'FFFR',
+            entryPoint: 'FFF',
             confidence: 100,
             market: 'rise_fall',
         };

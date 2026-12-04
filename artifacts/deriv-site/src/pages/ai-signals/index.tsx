@@ -1503,8 +1503,8 @@ const AiSignalsPage: React.FC = () => {
                 symbolLabel: selected.symbol.label,
                 direction: selected.side,
                 entryPoint: selected.side === 'RISE'
-                    ? 'FFFR tick entry · 3 Falls then 1 Rise'
-                    : 'RRRF tick entry · 3 Rises then 1 Fall',
+                    ? 'FFF tick entry · 3 consecutive Falls'
+                    : 'RRR tick entry · 3 consecutive Rises',
                 confidence: 100,
                 market: 'rise_fall',
                 maxTrades: settings.maxTrades,

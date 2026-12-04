@@ -121,6 +121,36 @@ describe('Rise/Fall Strategy 1', () => {
         }).signal).toBe('WAIT');
     });
 
+    it('rejects faded blue and faded red MACD histogram bars', () => {
+        const fadedBlue = evaluateRiseFallChecks({
+            close: 10,
+            hma: 9,
+            stochRsiK: 80,
+            stochRsiD: 40,
+            aroonUp: 80,
+            aroonDown: 20,
+            advanceDecline: 2.5,
+            macdHistogram: 0.2,
+            previousMacdHistogram: 0.5,
+        });
+        expect(fadedBlue.riseChecks.macd).toBe(false);
+        expect(fadedBlue.signal).toBe('WAIT');
+
+        const fadedRed = evaluateRiseFallChecks({
+            close: 9,
+            hma: 10,
+            stochRsiK: 20,
+            stochRsiD: 60,
+            aroonUp: 20,
+            aroonDown: 80,
+            advanceDecline: 1.5,
+            macdHistogram: -0.2,
+            previousMacdHistogram: -0.5,
+        });
+        expect(fadedRed.fallChecks.macd).toBe(false);
+        expect(fadedRed.signal).toBe('WAIT');
+    });
+
     it('keeps a signal locked only while its live source candle remains current', () => {
         expect(shouldRetainRiseFallSignal({
             signalCandleTime: 120,

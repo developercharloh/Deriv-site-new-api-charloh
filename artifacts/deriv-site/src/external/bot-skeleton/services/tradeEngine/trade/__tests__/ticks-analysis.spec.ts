@@ -28,7 +28,6 @@ describe('Ticks last-digit analysis events', () => {
             [1_700_000_001, 101],
             [1_700_000_002, 102],
             [1_700_000_003, 103],
-            [1_700_000_004, 102],
         ]) {
             engine.latestTick = { epoch, quote };
             await engine.getRiseFallSignalsEntry('FALL');
@@ -39,7 +38,7 @@ describe('Ticks last-digit analysis events', () => {
             expect.objectContaining({
                 side: 'FALL',
                 market: '1HZ100V',
-                pattern: 'RRRF',
+                pattern: 'RRR',
                 triggered: true,
                 matches: true,
             })

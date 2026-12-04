@@ -128,11 +128,10 @@ export function RiseFallSignalsConfig({ selection, loading, error, onClose, onSa
 
                 <p className='rfs-run-config__rule'>
                     Your selected READY signal uses the one-minute candle analysis and locks the market and
-                    direction. Save &amp; Run arms the bot; it waits for three consecutive opposite-direction
-                    price ticks inside the same one-minute candle and a confirming tick: FFFR for Rise or
-                    RRRF for Fall. The confirming tick
-                    starts continuous entries in the locked direction; the bot does not recheck the setup
-                    before each trade.
+                    direction. Save &amp; Run arms the bot; inside one minute, the third consecutive falling
+                    price tick (FFF) triggers Rise, or the third consecutive rising tick (RRR) triggers Fall.
+                    No reversal confirmation is required. The trigger starts continuous entries in the locked
+                    direction; the bot does not recheck the setup before each trade.
                 </p>
 
                 <Form {...form}>

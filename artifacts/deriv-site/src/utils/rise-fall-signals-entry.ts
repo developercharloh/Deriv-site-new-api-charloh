@@ -34,7 +34,7 @@ interface RiseFallEntryState {
     pattern: string | null;
 }
 
-const expectedPatternForSide = (side: RiseFallEntrySide) => (side === 'FALL' ? 'RRRF' : 'FFFR');
+const expectedPatternForSide = (side: RiseFallEntrySide) => (side === 'FALL' ? 'RRR' : 'FFF');
 
 const baseAnalysis = (symbol: string, side: RiseFallEntrySide | null): RiseFallEntryAnalysis => ({
     side,
@@ -53,9 +53,9 @@ const baseAnalysis = (symbol: string, side: RiseFallEntrySide | null): RiseFallE
 });
 
 /**
- * Uses the selected one-minute signal direction as a lock, then waits for
- * three contrary price ticks and one confirming tick before enabling buys.
- * Once confirmed, the gate stays open for the remainder of the bot run.
+ * Uses the selected one-minute signal direction as a lock, then enables buys
+ * as soon as the third contrary price tick arrives. The gate stays open for
+ * the remainder of the bot run.
  */
 export class RiseFallEntryGate {
     private readonly states = new Map<string, RiseFallEntryState>();
@@ -120,6 +120,7 @@ export class RiseFallEntryGate {
         if (state.candleTime !== null && state.candleTime !== candleTime) {
             // The tick pattern must form inside one one-minute candle. Keep the
             // latched entry state, but start a fresh visible sequence each minute.
+            state.previousQuote = null;
             state.tickSequence = [];
             state.lastDirection = null;
             state.directionRunLength = 0;
@@ -146,14 +147,14 @@ export class RiseFallEntryGate {
         let currentPattern: string | null = null;
         if (tickDirection === 'R' || tickDirection === 'F') {
             if (state.lastDirection && state.lastDirection !== tickDirection) {
-                if (state.directionRunLength === 3) {
-                    currentPattern = `${state.lastDirection.repeat(3)}${tickDirection}`;
-                }
                 state.lastDirection = tickDirection;
                 state.directionRunLength = 1;
             } else {
                 state.lastDirection = tickDirection;
                 state.directionRunLength += 1;
+                if (state.directionRunLength === 3) {
+                    currentPattern = tickDirection.repeat(3);
+                }
             }
         } else if (tickDirection === '=') {
             // A flat quote interrupts a consecutive directional pattern.
