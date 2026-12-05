@@ -7,6 +7,7 @@ import {
 } from '@/utils/even-odd-beast-strategy';
 import type { EvenOddStrategy2Analysis } from '@/utils/even-odd-strategy-2';
 import type { EvenOddStrategy3Analysis } from '@/utils/even-odd-strategy-3';
+import type { EvenOddStrategy4Analysis } from '@/utils/even-odd-strategy-4';
 import { api_base } from '@/external/bot-skeleton/services/api/api-base';
 import { useApiBase } from '@/hooks/useApiBase';
 import {
@@ -70,10 +71,18 @@ export interface EvenOddStrategy3SignalSelection {
     entryDigit: number;
 }
 
+export interface EvenOddStrategy4SignalSelection {
+    strategy: '4';
+    symbol: DerivVolatility;
+    side: 'EVEN' | 'ODD';
+    analysis: EvenOddStrategy4Analysis;
+}
+
 export type EvenOddSignalSelection =
     | EvenOddBeastSignalSelection
     | EvenOddStrategy2SignalSelection
-    | EvenOddStrategy3SignalSelection;
+    | EvenOddStrategy3SignalSelection
+    | EvenOddStrategy4SignalSelection;
 
 interface RetainedEvenOddSignal {
     selection: EvenOddBeastSignalSelection;

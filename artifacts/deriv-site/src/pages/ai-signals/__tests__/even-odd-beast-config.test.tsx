@@ -88,6 +88,28 @@ describe('Even Odd Beast handoff settings', () => {
         expect(screen.getByRole('button', { name: 'Save and Run Even / Odd Entry Scanner' })).toBeInTheDocument();
     });
 
+    it('shows the Strategy 4 entry pattern and live indicator gate', () => {
+        render(
+            <EvenOddBeastConfig
+                selection={{
+                    strategy: '4',
+                    symbol: DERIV_CONTINUOUS_VOLATILITIES[1],
+                    side: 'ODD',
+                    analysis: {} as any,
+                }}
+                loading={false}
+                error=''
+                onClose={jest.fn()}
+                onSave={jest.fn()}
+            />,
+        );
+
+        expect(screen.getByText('Configure Even Odd Strategy 4')).toBeInTheDocument();
+        expect(screen.getByText(/waits for EEO\/EEEO/)).toBeInTheDocument();
+        expect(screen.getByText(/Mass Index direction is measured by its live slope/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Save and Run Even Odd Strategy 4' })).toBeInTheDocument();
+    });
+
     it('rejects non-positive settings before starting the bot', () => {
         const onSave = jest.fn();
         render(

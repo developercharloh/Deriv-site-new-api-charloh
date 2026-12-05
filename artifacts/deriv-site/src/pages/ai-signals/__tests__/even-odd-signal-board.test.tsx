@@ -48,4 +48,27 @@ describe('Even/Odd strategy picker', () => {
         }
         expect(screen.getByTestId('strategy3-no-qualified-market')).toBeInTheDocument();
     });
+
+    it('opens Strategy 4 with its indicator rules while paused', () => {
+        render(
+            <EvenOddSignalBoard
+                active={false}
+                onToggle={jest.fn()}
+                maintenanceActive={false}
+                onSelectSignal={jest.fn()}
+            />,
+        );
+
+        fireEvent.change(screen.getByRole('combobox', { name: 'Choose Even / Odd strategy' }), {
+            target: { value: '4' },
+        });
+
+        expect(screen.getByRole('heading', { name: 'Even / Odd Strategy 4' })).toBeInTheDocument();
+        expect(screen.getByText(/DEMA 9 must overlap the forming candle/)).toBeInTheDocument();
+        expect(screen.getByText(/Mass Index measures range expansion/)).toBeInTheDocument();
+        for (const symbol of DERIV_CONTINUOUS_VOLATILITIES) {
+            expect(screen.getByTestId(`strategy4-market-${symbol.code}`)).toBeInTheDocument();
+            expect(screen.getByTestId(`strategy4-run-${symbol.code}`)).toBeDisabled();
+        }
+    });
 });

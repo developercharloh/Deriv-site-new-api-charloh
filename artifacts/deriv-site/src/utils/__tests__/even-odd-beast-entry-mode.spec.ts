@@ -41,4 +41,17 @@ describe('Even Odd bot entry-mode patching', () => {
 
         expect(mode?.textContent).toBe('LOCKED');
     });
+
+    it('selects Strategy 4 live-indicator mode and keeps the trade cap', () => {
+        const document = configureEvenOddBeastBotXml(makeEvenOddXml(), 'EVEN', 9, 'STRATEGY_4');
+        const block = Array.from(document.getElementsByTagName('block'))
+            .find(item => item.getAttribute('id') === 'eob_even_signal');
+        const mode = Array.from(block?.getElementsByTagName('field') ?? [])
+            .find(element => element.getAttribute('name') === 'MODE');
+        const maxTrades = Array.from(document.getElementsByTagName('block'))
+            .find(item => item.getAttribute('id') === 'eob_max_trades_value');
+
+        expect(mode?.textContent).toBe('STRATEGY_4');
+        expect(maxTrades?.getElementsByTagName('field').item(0)?.textContent).toBe('9');
+    });
 });

@@ -32,6 +32,7 @@ import {
 } from './even-odd-beast-signal-board';
 import { EvenOddSignalBoard } from './even-odd-signal-board';
 import { hasStrongEvenOddStrategy2Signal } from '@/utils/even-odd-strategy-2';
+import { hasStrongEvenOddStrategy4Signal } from '@/utils/even-odd-strategy-4';
 import { EvenOddBeastConfig, type EvenOddBeastRunSettings } from './EvenOddBeastConfig';
 import { RiseFallSignalsConfig, type RiseFallSignalsRunSettings } from './RiseFallSignalsConfig';
 import { RiseFallSignalBoard, type RiseFallSignalSelection } from './rise-fall-signal-board';
@@ -1399,10 +1400,11 @@ const AiSignalsPage: React.FC = () => {
         if (!selected) return;
         const strategy2 = selected.strategy === '2';
         const strategy3 = selected.strategy === '3';
+        const strategy4 = selected.strategy === '4';
         const botId = strategy3 ? 'even-odd-scanner' : 'even-odd-beast';
         const botName = strategy3
             ? 'Even / Odd Entry Scanner'
-            : strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast';
+            : strategy4 ? 'Even Odd Strategy 4' : strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast';
         setEvenOddBeastSaving(true);
         setEvenOddBeastError('');
         try {
@@ -1412,7 +1414,9 @@ const AiSignalsPage: React.FC = () => {
                     selected.analysis.secondLeast?.digit === selected.entryDigit
                 : strategy2
                     ? selected.side === selected.analysis.signal && hasStrongEvenOddStrategy2Signal(selected.analysis)
-                    : selected.side === selected.analysis.signal && hasStrongEvenOddBeastSignal(selected.analysis);
+                    : strategy4
+                        ? selected.side === selected.analysis.signal && hasStrongEvenOddStrategy4Signal(selected.analysis)
+                        : selected.side === selected.analysis.signal && hasStrongEvenOddBeastSignal(selected.analysis);
             if (!signalStillQualifies) {
                 throw new Error('This Even/Odd setup no longer passes every required condition. Re-scan and choose a strong signal.');
             }
@@ -1442,11 +1446,13 @@ const AiSignalsPage: React.FC = () => {
                     ? `Digit ${selected.entryDigit}`
                     : strategy2
                         ? 'Strategy 2 indicators · bot waits for the OOE/EEO entry pattern'
+                        : strategy4
+                            ? 'Strategy 4 indicators · bot waits for its parity entry pattern'
                         : 'One-minute indicator setup',
                 confidence: 100,
                 market: 'even_odd',
                 maxTrades: settings.maxTrades,
-                evenOddStrategy: strategy2 ? '2' : '1',
+                evenOddStrategy: strategy4 ? '4' : strategy2 ? '2' : '1',
             };
             const document = await fetchAndPatchBot(
                 botId,
@@ -1477,7 +1483,7 @@ const AiSignalsPage: React.FC = () => {
                     selected.symbol.code,
                     selected.side,
                     savedDropdownSelections,
-                    strategy2 ? 'STRATEGY_2' : 'LOCKED',
+                    strategy4 ? 'STRATEGY_4' : strategy2 ? 'STRATEGY_2' : 'LOCKED',
                 );
             }
             store.journal.setActiveBotTemplateId(botId);

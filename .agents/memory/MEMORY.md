@@ -72,6 +72,7 @@
 - [Even Odd Strike Eagle Builder visibility](deriv-even-odd-strike-eagle-builder.md) — verify the actual template import and mobile reveal; late dropdown hydration can affect required roots and scroll position.
 - [Even Odd Beast entry rule](even-odd-beast-strategy.md) — digit match triggers once; setup chooses and locks the side for repeat entries while its setup remains true.
 - [Even/Odd Strategy 3 qualification](even-odd-strategy-3.md) — only signal when the selected parity exceeds 50% in the rolling 1,000-digit sample.
+- [Even/Odd Strategy 4](even-odd-strategy-4.md) — use DEMA 9, Coppock 10/14/11, Mass Index 10/25 slope, and the specified color/direction plus parity-entry gate.
 - [Even/Odd Strategy 2](even-odd-strategy-2.md) — keep its provisional Bollinger/RSI/MACD interpretations visible and separate indicator qualification from parity-confirmed bot entries.
 - [Matches King digit selection](matches-king-digit-selection.md) — keep a digit-count selector with one prediction box per selected Digit Match leg; a match wins only its own leg.
 - [Matches King rate-limit recovery](matches-king-rate-limit-recovery.md) — keep runs active with capped backoff; never resend accepted legs or bypass Stop/TP/SL.

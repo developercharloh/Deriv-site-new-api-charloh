@@ -287,11 +287,12 @@ registerBoolean({
             ['Follow setup side', 'AUTO'],
             ['Lock signal side', 'LOCKED'],
             ['Strategy 2 parity entry', 'STRATEGY_2'],
+            ['Strategy 4 indicator entry', 'STRATEGY_4'],
         ]),
     ],
     category: window.Blockly.Categories.Before_Purchase,
     tooltip:
-        'Checks the selected Even/Odd setup. Strategy 1 uses its MA9/MACD entry rule; Strategy 2 waits for two or more opposite-parity digits followed by the selected parity, while its one-minute Bollinger, RSI, and MACD setup remains active.',
+        'Checks the selected Even/Odd setup. Strategy 1 uses its MA9/MACD entry rule; Strategies 2 and 4 wait for two or more opposite-parity digits followed by the selected parity while their one-minute indicator setup remains active.',
     meta: 'Even Odd Beast signal',
     generatorCode: block => [
         `Bot.getEvenOddBeastSignal('${block.getFieldValue('SIDE') || 'EVEN'}', '${block.getFieldValue(

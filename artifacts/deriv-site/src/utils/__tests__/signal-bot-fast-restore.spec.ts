@@ -104,6 +104,24 @@ describe('fast AI signal bot dropdown restoration', () => {
         expect(workspace.getAllBlocks()[4].fields.PURCHASE_LIST).toBe('DIGITEVEN');
     });
 
+    it('preserves Strategy 4 entry mode while restoring the signal settings', async () => {
+        const workspace = makeWorkspace('DIGITODD', 'STRATEGY_4', 'ODD');
+
+        await restoreEvenOddBeastWorkspace(
+            workspace,
+            '1HZ30V',
+            'ODD',
+            { PURCHASE_LIST: ['DIGITODD'] },
+            'STRATEGY_4',
+        );
+
+        expect(workspace.getBlockById('eob_even_signal')?.fields).toEqual({
+            SIDE: 'ODD',
+            MODE: 'STRATEGY_4',
+        });
+        expect(workspace.getAllBlocks()[4].fields.PURCHASE_LIST).toBe('DIGITODD');
+    });
+
     it('restores Bot #11 to the selected continuous market and parity', async () => {
         const workspace = makeWorkspace('DIGITEVEN');
 

@@ -39,7 +39,7 @@ export interface BotSignal {
     indicatorMode?:         OverUnderIndicatorMode;
     sourceSide?:            'OVER' | 'UNDER';
     maxTrades?:             number;
-    evenOddStrategy?:       '1' | '2';
+    evenOddStrategy?:       '1' | '2' | '4';
 }
 
 export interface OverUnderBotSettings {
@@ -360,7 +360,7 @@ export function configureEvenOddBeastBotXml(
     doc: Document,
     side: string,
     maxTrades = 50,
-    entryMode: 'LOCKED' | 'STRATEGY_2' = 'LOCKED',
+    entryMode: 'LOCKED' | 'STRATEGY_2' | 'STRATEGY_4' = 'LOCKED',
 ): Document {
     const selectedSide = String(side ?? '').trim().toUpperCase();
     if (selectedSide !== 'EVEN' && selectedSide !== 'ODD') {
@@ -369,7 +369,7 @@ export function configureEvenOddBeastBotXml(
     if (!Number.isInteger(maxTrades) || maxTrades < 1 || maxTrades > 10000) {
         throw new Error('Maximum trades must be a whole number from 1 to 10,000.');
     }
-    if (entryMode !== 'LOCKED' && entryMode !== 'STRATEGY_2') {
+    if (entryMode !== 'LOCKED' && entryMode !== 'STRATEGY_2' && entryMode !== 'STRATEGY_4') {
         throw new Error('Even Odd Beast entry mode is not supported.');
     }
 
@@ -995,7 +995,8 @@ export async function fetchAndPatchBot(
             doc,
             side,
             signal.maxTrades ?? 50,
-            signal.evenOddStrategy === '2' ? 'STRATEGY_2' : 'LOCKED',
+            signal.evenOddStrategy === '4' ? 'STRATEGY_4'
+                : signal.evenOddStrategy === '2' ? 'STRATEGY_2' : 'LOCKED',
         );
     } else if (botId === 'rise-fall-signals-v1') {
         const side = signal.direction.trim().toUpperCase();
@@ -1334,7 +1335,7 @@ export async function restoreEvenOddBeastWorkspace(
     symbol: string,
     side: string,
     savedSelections?: Record<string, string[]>,
-    entryMode: 'LOCKED' | 'STRATEGY_2' = 'LOCKED',
+    entryMode: 'LOCKED' | 'STRATEGY_2' | 'STRATEGY_4' = 'LOCKED',
 ): Promise<void> {
     const selectedSide = String(side ?? '').trim().toUpperCase();
     if (

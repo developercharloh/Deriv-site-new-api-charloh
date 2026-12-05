@@ -22,6 +22,7 @@ import {
     advanceEvenOddStrategy2ParityPattern,
     analyzeEvenOddStrategy2Candles,
 } from '@/utils/even-odd-strategy-2';
+import { analyzeEvenOddStrategy4Candles } from '@/utils/even-odd-strategy-4';
 import { RiseFallEntryGate } from '@/utils/rise-fall-signals-entry';
 
 const VOLATILITY_SCAN_REQUEST_GAP_MS = 750;
@@ -269,6 +270,15 @@ export default Engine =>
             this.evenOddStrategy2LastPurchaseTick = null;
             this.evenOddStrategy2LastJournalSignature = null;
             this.evenOddStrategy2LastError = null;
+            this.evenOddStrategy4AnalysisCache = null;
+            this.evenOddStrategy4StateSymbol = null;
+            this.evenOddStrategy4Parity = null;
+            this.evenOddStrategy4ParityCount = 0;
+            this.evenOddStrategy4ContinuousSide = null;
+            this.evenOddStrategy4LastObservedTick = null;
+            this.evenOddStrategy4LastPurchaseTick = null;
+            this.evenOddStrategy4LastJournalSignature = null;
+            this.evenOddStrategy4LastError = null;
             this.riseFallSignalsEntryGate = new RiseFallEntryGate();
         }
 
@@ -1846,6 +1856,9 @@ export default Engine =>
             const selectedSide = String(side ?? '').trim().toUpperCase();
             if (selectedSide !== 'EVEN' && selectedSide !== 'ODD') return false;
             const requestedMode = String(mode ?? 'AUTO').trim().toUpperCase();
+            if (requestedMode === 'STRATEGY_4') {
+                return this.getEvenOddStrategy4Signal(selectedSide);
+            }
             if (requestedMode === 'STRATEGY_2') {
                 return this.getEvenOddStrategy2Signal(selectedSide);
             }
@@ -2140,6 +2153,164 @@ export default Engine =>
                     entryPointLatched: this.evenOddStrategy2ContinuousSide === selectedSide,
                     completedRunCount: this.evenOddStrategy2RunCount,
                     runCap: maxRuns,
+                    reason,
+                    result,
+                });
+            }
+            return result;
+        }
+        async getEvenOddStrategy4Signal(side) {
+            if (this.$scope?.stopped) return false;
+            const selectedSide = String(side ?? '').trim().toUpperCase();
+            if (selectedSide !== 'EVEN' && selectedSide !== 'ODD') return false;
+
+            const tick = this.latestTick;
+            const brokerEpoch = Number(this.getPurchaseConditionTick());
+            if (!tick || !Number.isFinite(brokerEpoch) || Number(tick.epoch) !== brokerEpoch) return false;
+            if (this.evenOddStrategy4LastObservedTick === tick) return false;
+            this.evenOddStrategy4LastObservedTick = tick;
+
+            if (this.evenOddStrategy4StateSymbol !== this.symbol) {
+                this.evenOddStrategy4StateSymbol = this.symbol;
+                this.evenOddStrategy4Parity = null;
+                this.evenOddStrategy4ParityCount = 0;
+                this.evenOddStrategy4ContinuousSide = null;
+                this.evenOddStrategy4LastPurchaseTick = null;
+            }
+
+            const cacheKey = `${this.symbol}:${brokerEpoch}`;
+            if (!this.evenOddStrategy4AnalysisCache || this.evenOddStrategy4AnalysisCache.key !== cacheKey) {
+                this.evenOddStrategy4AnalysisCache = {
+                    key: cacheKey,
+                    promise: Promise.resolve()
+                        .then(() =>
+                            this.$scope.ticksService.request({
+                                symbol: this.symbol,
+                                granularity: 60,
+                                count: 120,
+                            })
+                        )
+                        .then(candles =>
+                            analyzeEvenOddStrategy4Candles({
+                                candles,
+                                expectedCandleTime: Math.floor(brokerEpoch / 60) * 60,
+                            })
+                        ),
+                };
+            }
+
+            let analysis;
+            try {
+                analysis = await this.evenOddStrategy4AnalysisCache.promise;
+                if (this.$scope?.stopped) return false;
+                this.evenOddStrategy4LastError = null;
+            } catch (error) {
+                if (this.$scope?.stopped) return false;
+                const message = error instanceof Error ? error.message : String(error);
+                if (this.evenOddStrategy4LastError !== message) {
+                    this.evenOddStrategy4LastError = message;
+                    globalObserver.emit('ui.log.error', `Even Odd Strategy 4 indicator data unavailable: ${message}`);
+                }
+                return false;
+            }
+
+            if (
+                this.$scope?.stopped ||
+                this.latestTick !== tick ||
+                Number(this.getPurchaseConditionTick()) !== brokerEpoch
+            ) {
+                return false;
+            }
+
+            const setupIsActive = selectedSide === 'EVEN'
+                ? analysis.evenConditions
+                : analysis.oddConditions;
+            if (
+                this.evenOddStrategy4ContinuousSide &&
+                this.evenOddStrategy4ContinuousSide !== selectedSide
+            ) {
+                this.evenOddStrategy4ContinuousSide = null;
+                this.evenOddStrategy4Parity = null;
+                this.evenOddStrategy4ParityCount = 0;
+            }
+            let entryPatternReady = this.evenOddStrategy4ContinuousSide === selectedSide;
+            let reason = analysis.reason;
+            let result = false;
+
+            if (!setupIsActive) {
+                this.evenOddStrategy4Parity = null;
+                this.evenOddStrategy4ParityCount = 0;
+                this.evenOddStrategy4ContinuousSide = null;
+                entryPatternReady = false;
+                reason = 'indicator_conditions_not_met';
+            } else if ((this.getActiveContractIds?.() || []).length > 0) {
+                if (!entryPatternReady) {
+                    this.evenOddStrategy4Parity = null;
+                    this.evenOddStrategy4ParityCount = 0;
+                }
+                reason = 'contract_still_open';
+            } else if (this.evenOddStrategy4LastPurchaseTick === tick) {
+                reason = 'already_purchased_on_this_tick';
+            } else if (entryPatternReady) {
+                result = true;
+                this.evenOddStrategy4LastPurchaseTick = tick;
+                reason = `ready_${selectedSide.toLowerCase()}_continuous`;
+            } else {
+                const precision = Number(this.getPipSize());
+                const quote = Number(tick.quote);
+                if (!Number.isInteger(precision) || precision < 1 || precision > 10 || !Number.isFinite(quote)) {
+                    this.evenOddStrategy4Parity = null;
+                    this.evenOddStrategy4ParityCount = 0;
+                    reason = 'tick_digit_unavailable';
+                } else {
+                    const digit = Math.round(Math.abs(quote) * (10 ** precision)) % 10;
+                    const pattern = advanceEvenOddStrategy2ParityPattern(selectedSide, digit, {
+                        parity: this.evenOddStrategy4Parity,
+                        count: this.evenOddStrategy4ParityCount,
+                    });
+                    this.evenOddStrategy4Parity = pattern.state.parity;
+                    this.evenOddStrategy4ParityCount = pattern.state.count;
+                    entryPatternReady = pattern.ready;
+                    if (pattern.ready) {
+                        this.evenOddStrategy4Parity = null;
+                        this.evenOddStrategy4ParityCount = 0;
+                        result = true;
+                        this.evenOddStrategy4ContinuousSide = selectedSide;
+                        entryPatternReady = true;
+                        this.evenOddStrategy4LastPurchaseTick = tick;
+                        reason = `ready_${selectedSide.toLowerCase()}_after_parity_confirmation`;
+                    } else {
+                        reason = this.evenOddStrategy4Parity === (selectedSide === 'EVEN' ? 'ODD' : 'EVEN')
+                            ? 'waiting_for_parity_confirmation'
+                            : 'opposite_parity_run_not_met';
+                    }
+                }
+            }
+
+            const journalSignature = [
+                analysis.candleTime,
+                selectedSide,
+                analysis.candleColor,
+                analysis.coppockDirection,
+                analysis.massIndexDirection,
+                this.evenOddStrategy4Parity,
+                this.evenOddStrategy4ParityCount,
+                this.evenOddStrategy4ContinuousSide,
+                reason,
+                result,
+            ].join(':');
+            if (journalSignature !== this.evenOddStrategy4LastJournalSignature) {
+                this.evenOddStrategy4LastJournalSignature = journalSignature;
+                globalObserver.emit('bot.analysis.even_odd_beast', {
+                    journalScope: 'even-odd-beast',
+                    strategy: '4',
+                    market: this.symbol || 'N/A',
+                    ...analysis,
+                    signal: selectedSide,
+                    selectedSide,
+                    entryPattern: selectedSide === 'EVEN' ? 'OOE/OOOE' : 'EEO/EEEO',
+                    entryPatternReady,
+                    entryPointLatched: this.evenOddStrategy4ContinuousSide === selectedSide,
                     reason,
                     result,
                 });

@@ -45,9 +45,10 @@ function loadSavedSettings() {
 export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave }: Props) {
     const strategy2 = selection.strategy === '2';
     const strategy3 = selection.strategy === '3';
+    const strategy4 = selection.strategy === '4';
     const botName = strategy3
         ? 'Even / Odd Entry Scanner'
-        : strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast';
+        : strategy4 ? 'Even Odd Strategy 4' : strategy2 ? 'Even Odd Strategy 2' : 'Even Odd Beast';
     const [initial] = useState(loadSavedSettings);
     const [stake, setStake] = useState(initial.stake);
     const [takeProfit, setTakeProfit] = useState(initial.takeProfit);
@@ -131,7 +132,9 @@ export function EvenOddBeastConfig({ selection, loading, error, onClose, onSave 
                         ? 'The bot waits for two or more opposite-parity digits followed by the selected parity (OOE for EVEN, EEO for ODD), then repeats only while Strategy 2 indicators remain active. RSI limits are 10 entries in 45–55 or 5 in the directional 60–70 / 30–40 zone; the count resets when the RSI zone changes or ends.'
                         : strategy3
                             ? `Bot #11 waits for the yellow second-least digit (${selection.entryDigit}) on ${selection.symbol.code}, then trades ${selection.side}. This market stays locked until you stop the bot.`
-                            : 'The signal supplies the market and side. Even Odd Beast waits for its internal entry trigger, then repeats the selected side while that setup remains active. Take profit and stop loss stop the run.'}
+                            : strategy4
+                                ? `The bot waits for ${selection.side === 'EVEN' ? 'OOE/OOOE' : 'EEO/EEEO'} on ${selection.symbol.code}, then repeats while the DEMA, candle color, Coppock, and Mass Index setup remains active. Mass Index direction is measured by its live slope.`
+                                : 'The signal supplies the market and side. Even Odd Beast waits for its internal entry trigger, then repeats the selected side while that setup remains active. Take profit and stop loss stop the run.'}
                 </p>
 
                 {([
