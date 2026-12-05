@@ -59,6 +59,9 @@ const getWaitingReason = (analysis: EvenOddStrategy3Analysis) => {
     if (!analysis.isReady) return `Warming history · ${analysis.tickCount}/1,000 ticks`;
     if (!analysis.least || !analysis.secondLeast) return 'Waiting for usable tick digits';
     if (!analysis.side) return 'The two least frequent digits have different parity';
+    if (analysis.sidePercentage !== null && analysis.sidePercentage <= 50) {
+        return `${analysis.side} side is ${formatPercent(analysis.sidePercentage)} · needs over 50%`;
+    }
     if (analysis.supportingDigits.length < 2) {
         return `Need two other ${analysis.side.toLowerCase()} digits above 10%`;
     }
@@ -218,10 +221,10 @@ export function EvenOddStrategy3SignalBoard({
             </div>
 
             <div className='eob3-board__rule'>
-                <strong>Qualification:</strong> the two rarest digits share a parity, and at least two other digits of that parity each exceed 10%.
+                <strong>Qualification:</strong> the two rarest digits share a parity, that parity exceeds 50% of the last 1,000 digits,
+                and at least two other digits of that parity each exceed 10%.
                 Red marks the rarest digit; yellow marks the second rarest and is the entry trigger. Rankings put qualifying markets first,
-                then sort by the number of supporting digits and the combined share of the strongest two. Overall odd/even totals do not decide qualification;
-                equal-frequency digits use ascending digit order.
+                then sort by the number of supporting digits and the combined share of the strongest two. Equal-frequency digits use ascending digit order.
             </div>
 
             {bestMarket && (
@@ -292,6 +295,9 @@ export function EvenOddStrategy3SignalBoard({
                                         {item.digit} · {formatPercent(item.percentage)}
                                     </span>
                                 ))}
+                                <span className='eob3-board__parity' data-testid={`strategy3-parity-${symbol.code}`}>
+                                    EVEN {formatPercent(analysis.evenPercentage)} · ODD {formatPercent(analysis.oddPercentage)}
+                                </span>
                                 {!analysis.tickCount && <span className='eob3-board__empty'>Waiting for tick history</span>}
                             </div>
                             <div className={`eob3-board__status${qualified ? ' eob3-board__status--ready' : ''}`}>

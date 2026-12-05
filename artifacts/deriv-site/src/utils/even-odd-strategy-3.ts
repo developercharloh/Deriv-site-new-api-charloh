@@ -23,6 +23,9 @@ export interface EvenOddStrategy3Analysis {
     least: EvenOddStrategy3DigitCount | null;
     secondLeast: EvenOddStrategy3DigitCount | null;
     side: EvenOddStrategy3Side | null;
+    evenPercentage: number;
+    oddPercentage: number;
+    sidePercentage: number | null;
     supportingDigits: EvenOddStrategy3DigitCount[];
     supportTotalPercentage: number;
     isQualified: boolean;
@@ -68,6 +71,11 @@ export const analyzeEvenOddStrategy3Ticks = (
     const side: EvenOddStrategy3Side | null = least && secondLeast && least.digit % 2 === secondLeast.digit % 2
         ? least.digit % 2 === 0 ? 'EVEN' : 'ODD'
         : null;
+    const evenCount = counts.filter(count => count.digit % 2 === 0).reduce((sum, count) => sum + count.count, 0);
+    const oddCount = tickCount - evenCount;
+    const evenPercentage = tickCount ? (evenCount / tickCount) * 100 : 0;
+    const oddPercentage = tickCount ? (oddCount / tickCount) * 100 : 0;
+    const sidePercentage = side === 'EVEN' ? evenPercentage : side === 'ODD' ? oddPercentage : null;
     const rareDigits = new Set([least?.digit, secondLeast?.digit]);
     const supportingDigits = side
         ? counts
@@ -79,7 +87,8 @@ export const analyzeEvenOddStrategy3Ticks = (
             .sort((left, right) => right.count - left.count || left.digit - right.digit)
         : [];
     const isReady = tickCount === EVEN_ODD_STRATEGY_3_TICK_WINDOW;
-    const isQualified = isReady && side !== null && supportingDigits.length >= 2;
+    const isQualified = isReady && side !== null && sidePercentage !== null &&
+        sidePercentage > 50 && supportingDigits.length >= 2;
 
     return {
         tickCount,
@@ -88,6 +97,9 @@ export const analyzeEvenOddStrategy3Ticks = (
         least,
         secondLeast,
         side,
+        evenPercentage,
+        oddPercentage,
+        sidePercentage,
         supportingDigits,
         supportTotalPercentage: supportingDigits.slice(0, 2).reduce((sum, count) => sum + count.percentage, 0),
         isQualified,

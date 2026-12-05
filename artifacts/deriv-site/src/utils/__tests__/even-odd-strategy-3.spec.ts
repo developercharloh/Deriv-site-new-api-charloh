@@ -21,9 +21,9 @@ describe('Even/Odd Strategy 3 tick analysis', () => {
         expect(getEvenOddStrategy3LastDigit('100.2', 0)).toBeNull();
     });
 
-    it('uses the least and second-least odd digits and requires two other odd digits above ten percent', () => {
+    it('uses the least and second-least odd digits when odd has the majority share', () => {
         const analysis = analyzeEvenOddStrategy3Ticks(
-            ticksForCounts([120, 10, 120, 10, 120, 120, 120, 120, 120, 140]),
+            ticksForCounts([80, 10, 100, 10, 100, 150, 100, 150, 100, 200]),
             2,
         );
 
@@ -31,32 +31,45 @@ describe('Even/Odd Strategy 3 tick analysis', () => {
         expect(analysis.least?.digit).toBe(1);
         expect(analysis.secondLeast?.digit).toBe(3);
         expect(analysis.side).toBe('ODD');
+        expect(analysis.evenPercentage).toBe(48);
+        expect(analysis.oddPercentage).toBe(52);
+        expect(analysis.sidePercentage).toBe(52);
         expect(analysis.supportingDigits.map(item => item.digit)).toEqual([9, 5, 7]);
         expect(analysis.isQualified).toBe(true);
     });
 
-    it('does not require the selected parity to have the greater combined percentage', () => {
+    it('does not signal when the candidate parity has less than half of the last 1,000 digits', () => {
         const analysis = analyzeEvenOddStrategy3Ticks(
             ticksForCounts([130, 5, 130, 5, 130, 130, 130, 130, 130, 80]),
             2,
         );
 
         expect(analysis.side).toBe('ODD');
-        expect(analysis.isQualified).toBe(true);
-        const oddShare = analysis.counts.filter(item => item.digit % 2 === 1).reduce((sum, item) => sum + item.count, 0);
-        const evenShare = analysis.counts.filter(item => item.digit % 2 === 0).reduce((sum, item) => sum + item.count, 0);
-        expect(evenShare).toBeGreaterThan(oddShare);
+        expect(analysis.oddPercentage).toBe(35);
+        expect(analysis.evenPercentage).toBe(65);
+        expect(analysis.isQualified).toBe(false);
+    });
+
+    it('does not signal when the candidate parity is exactly half of the sample', () => {
+        const analysis = analyzeEvenOddStrategy3Ticks(
+            ticksForCounts([100, 10, 100, 10, 100, 150, 100, 150, 100, 180]),
+            2,
+        );
+
+        expect(analysis.side).toBe('ODD');
+        expect(analysis.sidePercentage).toBe(50);
+        expect(analysis.isQualified).toBe(false);
     });
 
     it('waits for 1,000 usable ticks and ranks qualified markets first', () => {
-        const counts = [120, 10, 120, 10, 120, 120, 120, 120, 120, 140];
+        const counts = [80, 10, 100, 10, 100, 150, 100, 150, 100, 200];
         const analysis = analyzeEvenOddStrategy3Ticks(ticksForCounts(counts).slice(0, 999), 2);
         expect(analysis.isReady).toBe(false);
         expect(analysis.isQualified).toBe(false);
 
         const strong = analyzeEvenOddStrategy3Ticks(ticksForCounts(counts), 2);
         const other = analyzeEvenOddStrategy3Ticks(
-            ticksForCounts([130, 10, 130, 10, 130, 120, 130, 110, 130, 100]),
+            ticksForCounts([96, 10, 96, 10, 96, 164, 96, 164, 96, 172]),
             2,
         );
         const markets: EvenOddStrategy3Market[] = [
@@ -69,11 +82,11 @@ describe('Even/Odd Strategy 3 tick analysis', () => {
 
     it('ranks markets with the same number of supporters by their combined top-two share', () => {
         const higherSupport = analyzeEvenOddStrategy3Ticks(
-            ticksForCounts([120, 10, 120, 10, 120, 150, 120, 150, 120, 80]),
+            ticksForCounts([88, 10, 88, 10, 88, 260, 88, 260, 88, 20]),
             2,
         );
         const lowerSupport = analyzeEvenOddStrategy3Ticks(
-            ticksForCounts([132, 10, 132, 10, 132, 110, 132, 110, 132, 100]),
+            ticksForCounts([90, 10, 90, 10, 90, 240, 90, 240, 90, 50]),
             2,
         );
         const markets: EvenOddStrategy3Market[] = [

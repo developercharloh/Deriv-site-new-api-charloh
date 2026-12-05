@@ -620,6 +620,18 @@
     font-variant-numeric: tabular-nums;
 }
 
+.eob3-board__parity {
+    padding: 5px 6px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 6px;
+    background: rgba(30, 41, 59, 0.35);
+    color: #cbd5e1;
+    font-size: 8px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
 .eob3-board__empty {
     color: #74839a;
     font-size: 9px;
